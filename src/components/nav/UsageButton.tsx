@@ -16,7 +16,7 @@ import styles from "./DashboardSidebar.module.css";
 
 // From this many replies used the Usage button and ring turn red, the same
 // point the near-limit warning shows in the modal.
-const USAGE_WARN_FROM = 350;
+const USAGE_WARN_FROM = 250;
 
 /** Fire this (window event) to open the Usage modal from anywhere in the dashboard. */
 export const OPEN_USAGE_EVENT = "wapzen:open-usage";
