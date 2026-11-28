@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import {
   ArrowLeft,
-  ChevronLeft,
   ChevronRight,
   Copy,
   Download,
@@ -28,6 +27,7 @@ import {
   type OrderStatus,
 } from "@/lib/orders";
 import { useCachedState } from "@/lib/pageCache";
+import ConversationPager, { LIST_PAGE_SIZE } from "@/components/conversations/ConversationPager";
 import { startRefreshing } from "@/lib/polling";
 
 // Every order the account's agents have taken. An order arrives whenever a
@@ -37,7 +37,7 @@ const refreshMs = 15000;
 // The list is read after this many turns even if it seems unchanged, for the few
 // things that don't touch an order's row, such as its agent being renamed.
 const listAtLeastEvery = 20;
-const pageSize = 50;
+const pageSize = LIST_PAGE_SIZE;
 const searchDelayMs = 300;
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -106,7 +106,8 @@ export default function OrdersTab({
   // Retell-style master-detail: the newest order is open until another is
   // picked; selectedId is only the explicit pick (on phones it swaps the list
   // pane for the detail pane).
-  const selected = orders.find((order) => order.id === selectedId) ?? orders[0] ?? null;
+  // Nothing opens until an order is clicked; it then slides in as a drawer.
+  const selected = selectedId ? orders.find((order) => order.id === selectedId) ?? null : null;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   useEffect(() => {
@@ -213,15 +214,21 @@ export default function OrdersTab({
   }
 
   return (
-    <div className={`tools-split${selectedId ? " has-selection" : ""}`}>
+    <div className={`tools-split${selected ? " has-selection" : ""}`}>
       <style dangerouslySetInnerHTML={{ __html: css }} />
       <aside aria-label="Orders" className="tools-pane-list orders-pane-list">
-        <div className="tools-pane-head">
-          <ShoppingBag size={17} strokeWidth={1.8} />
-          <h1 className="tools-pane-title">Orders</h1>
+        <header className="tools-page-head">
+          <div className="tools-page-heading">
+            <h1 className="tools-pane-title">Orders</h1>
+            <p className="tools-page-sub">
+              {total > 0
+                ? `${total} ${total === 1 ? "order" : "orders"} your agents have taken`
+                : "Orders your agents take in chats show up here"}
+            </p>
+          </div>
           <button
             aria-label="Export CSV"
-            className="orders-pane-icon orders-export-btn"
+            className="orders-export-btn"
             disabled={isExporting || total === 0}
             onClick={downloadCsv}
             title={isExporting ? "Exporting…" : "Export CSV"}
@@ -230,7 +237,7 @@ export default function OrdersTab({
             <Download size={15} />
             <span className="orders-export-label">{isExporting ? "Exporting…" : "Export"}</span>
           </button>
-        </div>
+        </header>
 
         <div className="orders-pane-filters">
           <div className="orders-search-row">
@@ -330,11 +337,6 @@ export default function OrdersTab({
             <PaneListSkeleton />
           ) : orders.length === 0 ? (
             <>
-              <p className="tools-pane-note orders-empty-note">
-                {hasFilters ? "No orders match these filters." : "No orders yet."}
-              </p>
-              {/* Phones and tablets have no detail pane beside the list, so the
-                  list itself explains where orders come from. */}
               <div className="orders-list-empty">
                 <span className="orders-list-empty-icon">
                   <ShoppingBag size={24} strokeWidth={1.7} />
@@ -357,59 +359,65 @@ export default function OrdersTab({
           ) : (
             orders.map((order) => {
               const isActive = selected?.id === order.id;
+              const meta = statusMeta(order.status);
               return (
                 <button
                   aria-current={isActive ? "true" : undefined}
-                  className={`orders-pane-item${isActive ? " is-active" : ""}`}
+                  className={`tools-pane-item orders-card${isActive ? " is-active" : ""}`}
                   key={order.id}
                   onClick={() => setSelectedId(order.id)}
                   type="button"
                 >
-                  <span className="orders-pane-item-body">
-                    <span className="orders-pane-item-top">
-                      <span className="orders-pane-item-name notranslate">
-                        #{order.order_number} · {order.customer_name || "No name"}
-                      </span>
-                      <span className="orders-pane-item-time">{dateFormatter.format(new Date(order.created_at))}</span>
-                    </span>
-                    <span className="orders-pane-item-sub notranslate">{orderSummary(order) || order.phone || "—"}</span>
+                  <span className="tools-cell-icon">
+                    <ShoppingBag size={20} strokeWidth={1.8} />
                   </span>
-                  <span
-                    className={`orders-pane-dot tools-accent-${statusMeta(order.status).accent}`}
-                    title={statusMeta(order.status).label}
-                  />
+                  <span className="tools-cell-body">
+                    <span className="tools-pane-item-name notranslate">
+                      #{order.order_number} · {order.customer_name || "No name"}
+                    </span>
+                    <span className="tools-pane-item-sub notranslate">
+                      {orderSummary(order) || order.phone || "—"} · {dateFormatter.format(new Date(order.created_at))}
+                    </span>
+                  </span>
+                  <span className="tools-row-actions">
+                    <span className="tools-row-chip orders-status-chip" data-status={order.status}>
+                      <span className="orders-pane-dot" />
+                      {meta.label}
+                    </span>
+                    <span className="tools-row-manage">
+                      View
+                      <ChevronRight size={14} />
+                    </span>
+                  </span>
                 </button>
               );
             })
           )}
         </nav>
 
-        {pageCount > 1 ? (
-          <div className="orders-pager">
-            <button
-              aria-label="Previous page"
-              className="orders-pane-icon"
-              disabled={pageNumber <= 1}
-              onClick={() => setPageNumber((current) => current - 1)}
-              type="button"
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <span className="tools-pane-note">
-              Page {pageNumber} of {pageCount}
-            </span>
-            <button
-              aria-label="Next page"
-              className="orders-pane-icon"
-              disabled={pageNumber >= pageCount}
-              onClick={() => setPageNumber((current) => current + 1)}
-              type="button"
-            >
-              <ChevronRight size={14} />
-            </button>
+        {total > 0 ? (
+          <div className="tools-list-foot">
+            <ConversationPager
+              label="Order pages"
+              noun={["order", "orders"]}
+              onPage={setPageNumber}
+              page={pageNumber}
+              pageSize={pageSize}
+              total={total}
+              totalPages={pageCount}
+            />
           </div>
         ) : null}
       </aside>
+
+      {selected ? (
+        <button
+          aria-label="Close order"
+          className="tools-drawer-backdrop"
+          onClick={() => setSelectedId("")}
+          type="button"
+        />
+      ) : null}
 
       <section className="tools-pane-detail">
         <button className="orders-pane-back" onClick={() => setSelectedId("")} type="button">
@@ -424,17 +432,6 @@ export default function OrdersTab({
             onSaved={replaceOrder}
             order={selected}
           />
-        ) : !loading && !error && orders.length === 0 && !hasFilters ? (
-          <section className="tools-empty">
-            <span className="tools-empty-icon">
-              <ShoppingBag size={32} strokeWidth={1.6} />
-            </span>
-            <h2 className="tools-empty-title">No orders yet</h2>
-            <p className="tools-empty-copy">Enable &apos;Take Order&apos; on an agent to start receiving orders.</p>
-            <Link className="tools-dark-btn orders-empty-link" href="/dashboard/chat">
-              Open chat agents
-            </Link>
-          </section>
         ) : null}
       </section>
     </div>
@@ -666,11 +663,23 @@ function CopyButton({ label, onCopy }: { label: string; onCopy: () => void }) {
 const css = `
 /* Orders use the Tools master-detail classes (tools-split / tools-pane-*);
    these are the orders-only pieces. */
-.orders-pane-list { flex-basis: 320px; }
+/* Card rows are buttons here, so reset the button bits. */
+.orders-card { cursor: pointer; font: inherit; text-align: left; width: 100%; }
+/* Each order status its own colour on the list cards. */
+.orders-status-chip { box-shadow: inset 0 0 0 1px transparent; }
+.orders-status-chip[data-status="new"] { background: rgba(139, 92, 246, .14); box-shadow: inset 0 0 0 1px rgba(139, 92, 246, .38); color: #a78bfa; }
+.orders-status-chip[data-status="confirmed"] { background: var(--app-sky-soft); box-shadow: inset 0 0 0 1px var(--app-sky-border); color: var(--app-sky-text, var(--app-sky)); }
+.orders-status-chip[data-status="processing"] { background: var(--app-amber-soft); box-shadow: inset 0 0 0 1px var(--app-amber-border); color: var(--app-amber-text, var(--app-amber)); }
+.orders-status-chip[data-status="completed"] { background: var(--app-green-soft); box-shadow: inset 0 0 0 1px var(--app-green-border); color: var(--app-green-text, var(--app-green)); }
+.orders-status-chip[data-status="cancelled"] { background: var(--app-rose-soft); box-shadow: inset 0 0 0 1px var(--app-rose-border); color: var(--app-rose-text, var(--app-rose)); }
+.orders-status-chip .orders-pane-dot { background: currentColor; }
+.orders-export-btn { align-items: center; background: transparent; border: 1px solid var(--app-border-strong); border-radius: 10px; color: var(--app-text); cursor: pointer; display: inline-flex; font: inherit; height: 38px; }
+.orders-export-btn:hover:not(:disabled) { background: var(--app-hover); }
+.orders-export-btn:disabled { cursor: not-allowed; opacity: .4; }
 .orders-pane-icon { align-items: center; background: transparent; border: 1px solid var(--app-border-strong); border-radius: 8px; color: var(--app-muted); cursor: pointer; display: inline-flex; height: 32px; justify-content: center; width: 32px; }
 .orders-pane-icon:hover:not(:disabled) { background: var(--app-hover); color: var(--app-text); }
 .orders-pane-icon:disabled { cursor: not-allowed; opacity: .4; }
-.orders-pane-filters { display: grid; gap: 8px; padding-top: 12px; }
+.orders-pane-filters { display: grid; gap: 8px; }
 .orders-pane-search { align-items: center; background: var(--app-surface); border: 1px solid var(--app-border-strong); border-radius: 8px; color: var(--app-subtle); display: flex; gap: 7px; height: 34px; padding: 0 10px; transition: border-color .16s ease; }
 .orders-pane-search:focus-within { border-color: var(--app-primary); }
 .orders-pane-search input { background: transparent; border: 0; color: var(--app-text); font-size: 13px; min-width: 0; outline: none; width: 100%; }
@@ -695,8 +704,9 @@ input[type="date"].orders-pane-select::-webkit-calendar-picker-indicator:hover {
 .orders-pane-item-sub { color: var(--app-subtle); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The accent classes paint a soft background; a dot wants the solid colour. */
 .orders-pane-dot { background: currentColor !important; border: 0; border-radius: 50%; flex-shrink: 0; height: 7px; width: 7px; }
-.orders-pager { align-items: center; border-top: 1px solid var(--app-border); display: flex; gap: 8px; justify-content: space-between; margin-top: auto; padding-top: 10px; }
-.orders-pane-back { display: none; }
+.orders-pager { align-items: center; display: flex; gap: 8px; justify-content: space-between; margin-top: auto; padding-top: 10px; }
+.orders-pane-back { align-items: center; align-self: flex-start; background: none; border: 0; color: var(--app-subtle); cursor: pointer; display: inline-flex; font: inherit; font-size: 13px; font-weight: 600; gap: 6px; margin-bottom: 12px; padding: 0; }
+.orders-pane-back:hover { color: var(--app-text); }
 .orders-status-line { align-items: center; background: none !important; border: 0; display: inline-flex; font-weight: 600; gap: 5px; }
 .orders-detail-body { display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
 .orders-status-field { max-width: 260px; }
@@ -719,7 +729,7 @@ input[type="date"].orders-pane-select::-webkit-calendar-picker-indicator:hover {
 .orders-text { font-size: 13px; line-height: 1.55; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .orders-items { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .orders-items li { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; display: grid; font-size: 13px; gap: 2px; padding: 8px 11px; }
-.orders-export-btn { font-size: 12.5px; font-weight: 600; gap: 6px; padding: 0 10px; width: auto; }
+.orders-export-btn { font-size: 13px; font-weight: 600; gap: 7px; padding: 0 14px; width: auto; }
 .orders-search-row { display: flex; gap: 8px; min-width: 0; }
 .orders-search-row .orders-pane-search { flex: 1 1 auto; min-width: 0; }
 /* The narrow list pane keeps only search in view; status, agent and dates
@@ -732,15 +742,14 @@ input[type="date"].orders-pane-select::-webkit-calendar-picker-indicator:hover {
 .orders-more-filters:not([data-open]) { display: none; }
 .orders-date-field { display: grid; gap: 5px; min-width: 0; }
 .orders-date-label { color: var(--app-subtle); font-size: 12px; font-weight: 500; }
-.orders-list-empty { display: none; }
+/* Empty list: a centred message in a dashed box, like Knowledge Base. */
+.orders-list-empty { align-items: center; border: 1px dashed var(--app-border-strong); border-radius: 18px; display: flex; flex-direction: column; padding: 56px 20px 40px; text-align: center; }
+.orders-list-empty-icon { align-items: center; background: var(--app-hover-2); border-radius: 14px; color: var(--app-primary-light, var(--app-text)); display: inline-flex; height: 48px; justify-content: center; margin-bottom: 14px; width: 48px; }
+.orders-list-empty-title { color: var(--app-text); font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+.orders-list-empty-copy { color: var(--app-subtle); font-size: 13px; line-height: 1.5; margin: 0; max-width: 340px; }
+.orders-list-empty .orders-empty-link { background: var(--app-primary); color: var(--app-on-accent, #fff); height: 38px; }
 @media (max-width: 900px) {
-  .orders-pane-back { align-items: center; background: none; border: 0; color: var(--app-subtle); cursor: pointer; display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin-bottom: 12px; padding: 0; }
   .orders-pane-search input, .orders-pane-select { font-size: 16px; }
-  /* A page title like "All Agents", with a labelled Export button. */
-  .orders-pane-list .tools-pane-head { border-bottom: 0; padding-bottom: 4px; }
-  .orders-pane-list .tools-pane-head > svg { display: none; }
-  .orders-pane-list .tools-pane-title { font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
-  .orders-export-btn { border-radius: 10px; font-size: 13.5px; height: 38px; padding: 0 12px; }
   /* Every control the same 40px height and look. */
   .orders-pane-search, .orders-pane-select { background: var(--app-surface); border-radius: 10px; height: 40px; }
   .orders-pane-search { padding: 0 12px; }
@@ -748,13 +757,6 @@ input[type="date"].orders-pane-select::-webkit-calendar-picker-indicator:hover {
   .orders-filters-btn { border-radius: 10px; color: var(--app-text); font-size: 14px; height: 40px; padding: 0 12px; }
   .orders-filters-count { font-size: 11px; min-width: 18px; padding: 3px 6px; }
   .orders-more-filters { padding-top: 2px; }
-  /* Empty list: a centred message instead of a line in the corner. */
-  .orders-empty-note { display: none; }
-  .orders-list-empty { align-items: center; display: flex; flex-direction: column; padding: 56px 20px 32px; text-align: center; }
-  .orders-list-empty-icon { align-items: center; background: var(--app-hover-2); border: 1px solid var(--app-border); border-radius: 14px; color: var(--app-primary-light, var(--app-text)); display: inline-flex; height: 52px; justify-content: center; margin-bottom: 14px; width: 52px; }
-  .orders-list-empty-title { color: var(--app-text); font-size: 16px; font-weight: 700; margin: 0 0 6px; }
-  .orders-list-empty-copy { color: var(--app-subtle); font-size: 13.5px; line-height: 1.5; margin: 0; max-width: 300px; }
-  .orders-list-empty .orders-empty-link { background: var(--app-primary); color: var(--app-on-accent, #fff); height: 40px; }
 }
 @media (max-width: 640px) {
   .orders-facts { grid-template-columns: minmax(0, 1fr); }

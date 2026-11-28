@@ -20,6 +20,7 @@ import {
   type ApiChatMessage,
 } from "@/lib/chatConversations";
 import { updateCachedEntries, useCachedState } from "@/lib/pageCache";
+import { markConversationDone } from "@/components/conversations/markDone";
 import { startRefreshing } from "@/lib/polling";
 
 // A chat thread arrives whenever somebody writes in, so the transcript asks for
@@ -80,14 +81,21 @@ export function ConversationThreadView({
   backHref,
   conversationId,
   fromAgent = false,
+  onClose,
 }: {
   backHref: string;
   conversationId: string;
   fromAgent?: boolean;
+  // Shown in a drawer over the agent page: back and delete close the drawer
+  // instead of going to backHref.
+  onClose?: () => void;
 }) {
   const { getToken } = useAuth();
   const router = useRouter();
   const fromAgentId = fromAgent ? "agent" : undefined;
+  // Shown in a drawer: from an agent's Conversation tab (onClose), or in the
+  // Conversations page's split view (not fromAgent).
+  const inDrawer = Boolean(onClose) || !fromAgent;
 
   const [thread, setThread] = useCachedState<ApiChatConversation | null>(`chat-conversation:${conversationId}`, null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -244,13 +252,19 @@ export function ConversationThreadView({
       updateCachedEntries<ApiChatConversation[]>(cachedListsPrefix, (list) =>
         list.filter((conversation) => conversation.id !== conversationId)
       );
-      router.replace(backHref);
+      if (onClose) {
+        setBusy(false);
+        setConfirmingDelete(false);
+        onClose();
+      } else {
+        router.replace(backHref);
+      }
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Failed to delete this conversation");
       setBusy(false);
       setConfirmingDelete(false);
     }
-  }, [backHref, conversationId, getToken, router]);
+  }, [backHref, conversationId, getToken, onClose, router]);
 
   useEffect(() => {
     if (!confirmingDelete) return;
@@ -266,14 +280,18 @@ export function ConversationThreadView({
         <style dangerouslySetInnerHTML={{ __html: conversationPartsCSS + threadCSS }} />
 
         <div className="cv-thread-head">
-          <Link
-            aria-label={fromAgentId ? "Back to this agent" : "Back to conversations"}
-            className="cv-back"
-            href={backHref}
-            title={fromAgentId ? "Back to this agent" : "Back to conversations"}
-          >
-            <BackIcon />
-          </Link>
+          {/* A drawer closes with the ✕ at the right; the thread's own page
+              keeps a back arrow. */}
+          {inDrawer ? null : (
+            <Link
+              aria-label={fromAgentId ? "Back to this agent" : "Back to conversations"}
+              className="cv-back"
+              href={backHref}
+              title={fromAgentId ? "Back to this agent" : "Back to conversations"}
+            >
+              <BackIcon />
+            </Link>
+          )}
           {thread ? (
             <span className="cv-avatar cv-avatar-lg" style={{ background: avatarColor(thread.id) }}>
               {title.slice(0, 1).toUpperCase()}
@@ -304,13 +322,38 @@ export function ConversationThreadView({
               <span className="cv-action-label">Delete</span>
             </button>
           </div>
+          {/* In a drawer, a ✕ at the far right closes it. */}
+          {inDrawer ? (
+            onClose ? (
+              <button aria-label="Close conversation" className="cv-close-x" onClick={onClose} title="Close" type="button">
+                <CrossIcon />
+              </button>
+            ) : (
+              <Link aria-label="Close conversation" className="cv-close-x" href={backHref} title="Close">
+                <CrossIcon />
+              </Link>
+            )
+          ) : null}
         </div>
 
         {error ? <div className="cv-error cv-error-inline">{error}</div> : null}
         {thread && !aiOn && thread.needs_attention ? (
           <div className="cv-human-needed-note" role="alert">
-            <strong>Human needed.</strong> The agent called a person for this customer and stopped replying. Answer them
-            from the box below, then turn the AI back on when you&apos;re done.
+            <span>
+              <strong>Human needed.</strong> The agent called a person for this customer and stopped replying. Answer them
+              from the box below, then turn the AI back on when you&apos;re done.
+            </span>
+            <button
+              className="cv-done-btn"
+              onClick={() =>
+                markConversationDone(conversationId, getToken).catch((markError) =>
+                  setError(markError instanceof Error ? markError.message : "Could not mark this conversation as done")
+                )
+              }
+              type="button"
+            >
+              ✓ Mark as done
+            </button>
           </div>
         ) : thread && !aiOn ? (
           <div className="cv-ai-off-note">
@@ -381,7 +424,7 @@ export function ConversationThreadView({
             }}
             placeholder={
               canSend
-                ? "Write a reply — Enter to send, Shift+Enter for a new line"
+                ? "Write a reply…"
                 : "This number is no longer connected"
             }
             ref={composerRef}
@@ -527,6 +570,14 @@ function BotIcon() {
   );
 }
 
+function CrossIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeWidth="2.2" viewBox="0 0 24 24" width="16">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
 function BackIcon() {
   return (
     <svg aria-hidden="true" fill="none" height="17" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="17">
@@ -551,6 +602,10 @@ const threadCSS = `
 .cv-avatar-lg{font-size:14px;height:38px;width:38px}
 .cv-human-needed-note{background:var(--app-rose-soft);border-bottom:1px solid var(--app-rose-border-strong);color:var(--app-rose-text);flex:0 0 auto;font-size:12px;line-height:1.5;padding:9px 14px}
 .cv-human-needed-note strong{color:var(--app-rose);font-weight:800}
+.cv-human-needed-note{align-items:center;display:flex;gap:12px}
+.cv-human-needed-note>span{flex:1 1 auto;min-width:0}
+.cv-done-btn{background:var(--app-surface);border:1px solid var(--app-rose-border-strong);border-radius:8px;color:var(--app-text);cursor:pointer;flex:0 0 auto;font:inherit;font-size:11.5px;font-weight:700;padding:6px 10px;white-space:nowrap}
+.cv-done-btn:hover{background:var(--app-green-soft);border-color:var(--app-green-border);color:var(--app-green-text)}
 .cv-ai-off-note{background:var(--app-slate-soft);border-bottom:1px solid var(--app-line);color:var(--app-text-soft);flex:0 0 auto;font-size:11.5px;line-height:1.5;padding:8px 14px}
 
 .cv-thread-head{align-items:center;background:var(--app-surface);border-bottom:1px solid var(--app-line);display:flex;flex:0 0 auto;gap:10px;padding:11px 14px}
@@ -559,6 +614,8 @@ const threadCSS = `
 .cv-thread-head p{color:var(--app-muted);font-size:11px;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cv-thread-phone{color:var(--app-text-soft);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700}
 .cv-thread-actions{display:flex;flex:0 0 auto;gap:4px;margin-left:auto}
+.cv-close-x{align-items:center;background:var(--app-panel-hover);border:1px solid var(--app-line);border-radius:9px;color:var(--app-text-soft);cursor:pointer;display:inline-flex;flex:0 0 auto;height:32px;justify-content:center;margin-left:2px;width:32px}
+.cv-close-x:hover{background:var(--app-hover-2,var(--app-panel-hover));color:var(--app-text)}
 .cv-thread-actions button{align-items:center;display:inline-flex;gap:5px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--app-primary-text);cursor:pointer;font-size:11px;font-weight:750;padding:5px 9px;white-space:nowrap}
 .cv-thread-actions button:hover{background:var(--app-panel-hover)}
 .cv-thread-actions button.danger{color:var(--app-rose)}
@@ -566,7 +623,7 @@ const threadCSS = `
 .cv-thread-actions .cv-ai-switch{color:var(--app-muted);margin-right:6px}
 .cv-thread-actions .cv-ai-switch.is-on{color:var(--app-text-strong)}
 .cv-thread-actions .cv-ai-switch:hover{background:none}
-.cv-back{align-items:center;background:var(--app-panel-hover);border:1px solid var(--app-line);border-radius:9px;color:var(--app-text-soft);display:flex;flex:0 0 auto;height:32px;justify-content:center;width:32px}
+.cv-back{align-items:center;background:var(--app-panel-hover);border:1px solid var(--app-line);border-radius:9px;color:var(--app-text-soft);cursor:pointer;display:flex;flex:0 0 auto;height:32px;justify-content:center;width:32px}
 .cv-back:hover{color:var(--app-text-strong)}
 .cv-back:focus-visible{outline:2px solid var(--app-primary);outline-offset:2px}
 
@@ -631,11 +688,20 @@ const threadCSS = `
   .cv-modal-btn{width:100%}
   .cv-thread-actions button{padding:5px 7px}
   .cv-msg{max-width:92%}
-  .cv-send{padding:0 12px;width:44px}
+  .cv-send{border-radius:12px;height:42px;padding:0;width:42px}
   .cv-send-label{display:none}
-  .cv-composer{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
-  /* 16px stops iOS Safari zooming the page when a field is focused. */
-  .cv-composer textarea{font-size:16px}
+  .cv-composer{align-items:flex-end;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  /* 16px stops iOS Safari zooming the page when a field is focused. The box
+     starts one line tall, level with the send button, and grows as you type. */
+  .cv-composer textarea{border-radius:12px;font-size:16px;line-height:1.35;min-height:42px;padding:10px 12px;scrollbar-width:none}
+  .cv-composer textarea::-webkit-scrollbar{display:none}
+  /* Readable bubbles on a phone, with smaller avatars beside them. */
+  .cv-messages{gap:10px}
+  .cv-msg{gap:7px}
+  .cv-msg-avatar{font-size:10.5px;height:26px;width:26px}
+  .cv-bubble{border-radius:16px;padding:8px 12px}
+  .cv-bubble p{font-size:14px;line-height:1.5}
+  .cv-thread-head h1{font-size:14.5px}
   .cv-modal-overlay{align-items:flex-end;padding:0}
   .cv-modal{border-radius:18px 18px 0 0;max-width:none;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
 }

@@ -4,7 +4,18 @@ import { useEffect, useState } from "react";
 
 // How many threads one page of an inbox holds. The server allows up to 200; 20
 // keeps a page quick to load and short enough to scan.
-export const CONVERSATION_PAGE_SIZE = 20;
+export const CONVERSATION_PAGE_SIZE = 10;
+
+// Every dashboard list shows this many rows a page (agents, knowledge bases,
+// tools, orders, numbers, groups, conversations).
+export const LIST_PAGE_SIZE = 10;
+
+// Slices one page out of a list that is already all in memory.
+export function pageOf<T>(items: T[], page: number, pageSize = LIST_PAGE_SIZE) {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const current = Math.min(Math.max(page, 1), totalPages);
+  return { items: items.slice((current - 1) * pageSize, current * pageSize), page: current, totalPages };
+}
 
 // The search box filters on the server now, so a keystroke must not cost a
 // request: the query follows the box only once typing pauses.
@@ -36,6 +47,7 @@ export default function ConversationPager({
   pageSize = CONVERSATION_PAGE_SIZE,
   busy = false,
   label = "Pages",
+  noun,
   onPage,
 }: {
   page: number;
@@ -44,6 +56,8 @@ export default function ConversationPager({
   pageSize?: number;
   busy?: boolean;
   label?: string;
+  // What the rows are, e.g. ["agent", "agents"], shown after the count.
+  noun?: [string, string];
   onPage: (page: number) => void;
 }) {
   if (total <= 0) return null;
@@ -60,6 +74,7 @@ export default function ConversationPager({
       <style dangerouslySetInnerHTML={{ __html: pagerCSS }} />
       <span className="cpg-range">
         {from}–{to} of {total}
+        {noun ? ` ${total === 1 ? noun[0] : noun[1]}` : ""}
       </span>
       <span className="cpg-buttons">
         <button
@@ -112,18 +127,22 @@ function ArrowIcon({ flip = false }: { flip?: boolean }) {
 }
 
 const pagerCSS = `
-.cpg{align-items:center;border-top:1px solid var(--app-border);display:flex;flex:0 0 auto;flex-wrap:wrap;gap:8px 10px;justify-content:space-between;padding-top:12px;transition:opacity .16s ease}
+/* Same on every list page: the count on the left, the page buttons centred. */
+.cpg{align-items:center;display:grid;flex:0 0 auto;gap:8px 10px;grid-template-columns:1fr auto 1fr;padding:14px 0 4px;transition:opacity .16s ease}
 .cpg.is-busy{opacity:.6}
-.cpg-range{color:var(--app-subtle);font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cpg-buttons{align-items:center;display:flex;gap:3px;margin-left:auto}
-.cpg-button{align-items:center;background:transparent;border:1px solid transparent;border-radius:7px;color:var(--app-muted);cursor:pointer;display:inline-flex;font:inherit;font-size:12px;font-variant-numeric:tabular-nums;height:28px;justify-content:center;min-width:28px;padding:0 6px;transition:background .16s ease,color .16s ease,border-color .16s ease}
+.cpg-range{color:var(--app-subtle);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cpg-buttons{align-items:center;display:flex;gap:4px;grid-column:2}
+.cpg-button{align-items:center;background:transparent;border:0;border-radius:6px;color:var(--app-muted);cursor:pointer;display:inline-flex;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;font-weight:600;height:28px;justify-content:center;min-width:28px;padding:0 6px;transition:background .16s ease,color .16s ease}
 .cpg-button:hover:not(:disabled):not(.is-current){background:var(--app-hover);color:var(--app-text)}
-.cpg-button:focus-visible{border-color:var(--app-primary);outline:none}
-.cpg-button.is-current{background:var(--app-primary-soft);border-color:var(--app-primary);color:var(--app-primary-text);cursor:default;font-weight:700}
-.cpg-arrow{border-color:var(--app-border-strong)}
-.cpg-button:disabled{cursor:not-allowed;opacity:.35}
+.cpg-button:focus-visible{outline:2px solid var(--app-primary);outline-offset:1px}
+.cpg-button.is-current{background:var(--app-hover-3,var(--app-hover-2));color:var(--app-text);cursor:default}
+.cpg-button:disabled{cursor:default;opacity:.35}
 .cpg-gap{color:var(--app-faint);font-size:12px;min-width:16px;text-align:center}
-@media(max-width:900px){
-  .cpg-button{height:34px;min-width:34px}
+/* Phones: still one line, the count on the left and the buttons on the right. */
+@media(max-width:640px){
+  .cpg{display:flex;gap:8px;justify-content:space-between;padding:6px 0 0!important}
+  .cpg-range{flex:0 1 auto;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .cpg-buttons{flex:0 0 auto;gap:1px}
+  .cpg-button{border-radius:5px;font-size:12px;height:26px;min-width:24px;padding:0 3px}
 }
 `;

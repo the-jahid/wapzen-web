@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
+import ConversationPager, { LIST_PAGE_SIZE, pageOf } from "@/components/conversations/ConversationPager";
 import { useRouter } from "next/navigation";
 import { useAuth, useUser } from "@clerk/nextjs";
 import {
@@ -1100,51 +1101,83 @@ const css = `
 /* The mobile top bar and drawer backdrop only exist below the tablet breakpoint. */
 /* Retell-style master-detail: a list pane of numbers beside the open one. */
 .phone-main { min-height: 100vh; }
+/* Like Knowledge Base and Tools: the numbers as full-width rounded card rows
+   with no container behind them; an opened number slides in as a drawer. */
 .phone-split { display: flex; flex: 1; min-height: 100%; min-width: 0; }
-.phone-pane-list { border-right: 1px solid var(--border); display: flex; flex: 0 0 290px; flex-direction: column; min-width: 0; padding: 16px; }
-.phone-pane-head { align-items: center; border-bottom: 1px solid var(--border); color: var(--text); display: flex; gap: 10px; padding: 0 2px 14px; }
-.phone-pane-title { flex: 1; font-size: 14.5px; font-weight: 600; margin: 0; }
-.phone-pane-add {
-  align-items: center;
-  background: var(--app-text-strong, var(--text));
-  border: 0;
-  border-radius: 8px;
-  color: var(--bg);
-  cursor: pointer;
-  display: inline-flex;
-  height: 32px;
-  justify-content: center;
-  transition: opacity .16s ease;
-  width: 32px;
+/* The sidebar frames every page's <main> on desktop; Phone Numbers drops
+   that border (its rows are cards on their own). */
+@media (min-width: 901px) {
+  .phone-shell > main.phone-main.phone-main { border-color: transparent; }
 }
-.phone-pane-add:hover:not(:disabled) { opacity: .85; }
-.phone-pane-add:disabled { cursor: not-allowed; opacity: .4; }
-.phone-pane-items { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; padding-top: 12px; }
-.phone-pane-item {
-  align-items: center;
-  border-radius: 8px;
-  color: var(--muted);
-  display: flex;
-  font-size: 14px;
-  gap: 10px;
-  min-height: 36px;
-  padding: 0 10px;
-  text-decoration: none;
-  transition: background .16s ease, color .16s ease;
-}
-.phone-pane-item > svg { color: var(--text); flex-shrink: 0; }
-.phone-pane-item:hover { background: var(--app-hover); color: var(--text); }
-.phone-pane-item.is-active { background: var(--app-hover-2); color: var(--text); }
-.phone-pane-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phone-pane-item-dot { border-radius: 50%; flex-shrink: 0; height: 7px; width: 7px; }
-.phone-pane-item-dot.phone-status-connected { background: var(--green); }
-.phone-pane-item-dot.phone-status-pending { background: var(--amber); }
-.phone-pane-item-dot.phone-status-failed { background: var(--rose); }
-.phone-pane-item-dot.phone-status-neutral { background: var(--faint); }
+.phone-pane-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 18px; min-width: 0; padding: 28px 32px 24px; }
+.phone-page-head { align-items: flex-end; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+.phone-page-heading { min-width: 0; }
+.phone-pane-title { color: var(--text); font-size: 22px; font-weight: 650; letter-spacing: -.3px; margin: 0; }
+.phone-page-sub { color: var(--subtle); font-size: 13px; margin: 4px 0 0; }
+.phone-page-new { align-items: center; background: var(--app-primary); border: 0; border-radius: 10px; color: var(--app-on-accent, #fff); cursor: pointer; display: inline-flex; font: inherit; font-size: 13px; font-weight: 600; gap: 7px; height: 38px; padding: 0 14px; transition: opacity .16s ease; }
+.phone-page-new:hover:not(:disabled) { opacity: .88; }
+.phone-page-new:disabled { cursor: not-allowed; opacity: .4; }
+.phone-pane-items { display: flex; flex-direction: column; gap: 8px; }
+.phone-pane-item { align-items: center; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; color: var(--text); display: flex; flex: 0 0 auto; gap: 14px; min-height: 56px; overflow: hidden; padding: 7px 12px 7px 0; text-decoration: none; transition: background .14s ease, border-color .14s ease; }
+.phone-pane-item:hover { background: var(--app-hover); }
+.phone-pane-item.is-active { background: var(--app-hover-2); border-color: var(--app-primary-ring, var(--border-strong)); }
+.phone-pane-item:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 2px; }
+.phone-cell-icon { align-items: center; align-self: stretch; background: var(--app-hover-2); border-radius: 0 16px 0 0; color: var(--app-muted); display: inline-flex; flex: 0 0 auto; justify-content: center; margin: 2px 0 -7px; width: 80px; }
+.phone-cell-body { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
+.phone-pane-item-name { font-size: 14px; font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-pane-item-sub { color: var(--subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-row-actions { align-items: center; display: flex; flex: 0 0 auto; gap: 8px; }
+.phone-row-chip.phone-status-line { background: var(--app-hover-2); border-radius: 9px; font-size: 12px; font-weight: 600; height: 28px; padding: 0 10px; white-space: nowrap; }
+.phone-row-manage { align-items: center; border: 1px solid var(--border-strong); border-radius: 9px; color: var(--text); display: inline-flex; font-size: 12px; font-weight: 600; gap: 5px; height: 30px; padding: 0 10px 0 12px; transition: background .14s ease; white-space: nowrap; }
+.phone-pane-item:hover .phone-row-manage { background: var(--app-hover-2); }
+.phone-pane-item-dot { background: currentColor; border-radius: 50%; flex-shrink: 0; height: 7px; width: 7px; }
+.phone-list-blank { align-items: center; border: 1px dashed var(--border-strong); border-radius: 18px; color: var(--subtle); display: flex; flex-direction: column; font-size: 13px; gap: 6px; justify-content: center; padding: 56px 20px; text-align: center; }
+.phone-list-blank strong { color: var(--text); font-size: 15px; font-weight: 600; }
+.phone-list-blank-icon { align-items: center; background: var(--app-hover-2); border-radius: 14px; color: var(--muted); display: inline-flex; height: 48px; justify-content: center; margin-bottom: 6px; width: 48px; }
 .phone-pane-note { color: var(--subtle); display: grid; font-size: 13px; gap: 10px; justify-items: start; margin: 0; padding: 6px 4px; }
 .phone-pane-note p { margin: 0; }
+.phone-list-foot { flex: 0 0 auto; margin-top: auto; }
+/* Phones and tablets: the page fits between the top bar (58px) and the tab bar
+   (62px); the title and page numbers stay put and only the cards scroll. */
+@media (max-width: 900px) {
+  .phone-shell:has(.phone-pane-list) > main.phone-main { display: flex !important; flex-direction: column; height: calc(100dvh - 120px - env(safe-area-inset-bottom)) !important; min-height: 0 !important; overflow: hidden !important; }
+  .phone-split { flex: 1 1 auto; min-height: 0 !important; overflow: hidden; }
+  .phone-pane-list { flex: 1 1 auto; min-height: 0 !important; overflow: hidden !important; padding-bottom: 8px !important; }
+  .phone-pane-items { -webkit-overflow-scrolling: touch; flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: 4px; }
+  .phone-list-foot { margin-top: 0; }
+  .phone-list-foot .cpg { padding: 10px 0 2px; }
+}
+/* The open number: a connection card and an agent card, stacked. */
+.phone-detail-stack { display: flex; flex-direction: column; gap: 14px; }
+.phone-card { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; display: grid; gap: 14px; padding: 16px 18px; }
+.phone-card-head { align-items: flex-start; display: flex; gap: 12px; }
+.phone-card-heading { flex: 1 1 auto; min-width: 0; }
+.phone-card-title { color: var(--text); font-size: 14.5px; font-weight: 650; margin: 0; }
+.phone-card-copy { color: var(--subtle); font-size: 12.5px; line-height: 1.5; margin: 3px 0 0; }
+.phone-card-icon, .phone-conn-icon { align-items: center; background: var(--app-hover-2); border-radius: 10px; color: var(--text); display: inline-flex; flex: 0 0 auto; height: 34px; justify-content: center; width: 34px; }
+.phone-conn.phone-status-connected .phone-conn-icon { background: var(--app-green-soft); color: var(--app-green-text, var(--green)); }
+.phone-conn.phone-status-pending .phone-conn-icon { background: var(--app-amber-soft); color: var(--app-amber-text, var(--amber)); }
+.phone-conn.phone-status-failed .phone-conn-icon { background: var(--app-rose-soft); color: var(--app-rose-text, var(--rose)); }
+.phone-conn.phone-status-neutral .phone-conn-icon { background: var(--app-hover-2); color: var(--subtle); }
+.phone-conn.phone-status-connected { border-color: var(--app-green-border, var(--border-strong)); }
+.phone-conn.phone-status-pending { border-color: var(--app-amber-border, var(--border-strong)); }
+.phone-conn-link { border-top: 1px solid var(--border); padding-top: 14px; }
+.phone-agent-state { background: var(--app-hover-2); border-radius: 8px; color: var(--subtle); flex: 0 0 auto; font-size: 11.5px; font-weight: 600; padding: 4px 9px; text-transform: capitalize; }
+.phone-agent-state.is-on { background: var(--app-green-soft); color: var(--app-green-text, var(--green)); }
+.phone-card-note { color: var(--subtle); font-size: 12px; margin: -4px 0 0; }
 .phone-pane-detail { display: flex; flex: 1; flex-direction: column; gap: 28px; min-width: 0; padding: 24px 24px 32px; }
 .phone-pane-back { display: none; }
+.phone-split:not(.has-selection) .phone-pane-detail { display: none; }
+.phone-drawer-backdrop { display: none; }
+.phone-split.has-selection .phone-drawer-backdrop { animation: phone-backdrop-in .2s ease; background: rgba(0,0,0,.55); display: block; inset: 0; position: fixed; z-index: 70; }
+.phone-split.has-selection .phone-pane-detail { animation: phone-drawer-in .24s cubic-bezier(.2,.8,.2,1); background: var(--app-bg, #0a0a0b); border-left: 1px solid var(--border); bottom: 0; box-shadow: -12px 0 32px rgba(0,0,0,.45); height: 100dvh; max-width: 860px; overflow-y: auto; position: fixed; right: 0; top: 0; width: 92vw; z-index: 71; }
+.phone-split.has-selection .phone-detail-top { align-items: center; display: grid; gap: 12px; grid-template-columns: auto minmax(0, 1fr) auto; }
+.phone-split.has-selection .phone-detail-back { align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); display: inline-flex; height: 38px; justify-content: center; text-decoration: none; width: 38px; }
+.phone-split.has-selection .phone-detail-back:hover { background: var(--app-hover); }
+.phone-split.has-selection .phone-pane-back { align-items: center; color: var(--subtle); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; text-decoration: none; }
+.phone-split.has-selection .phone-pane-detail:has(> .phone-detail-top) > .phone-pane-back { display: none; }
+@keyframes phone-drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes phone-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 .phone-detail-top { align-items: flex-start; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 14px 16px; justify-content: space-between; padding-bottom: 16px; }
 .phone-detail-title { font-size: 18px; font-weight: 600; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .phone-detail-back { display: none; }
@@ -1188,10 +1221,11 @@ const css = `
 .phone-outline-btn:disabled { cursor: not-allowed; opacity: .5; }
 @media (max-width: 900px) {
   .phone-split { flex-direction: column; }
-  .phone-pane-list { border-right: 0; flex: 1 1 auto; }
-  .phone-split:not(.has-selection) .phone-pane-detail { display: none; }
-  .phone-split.has-selection .phone-pane-list { display: none; }
+  .phone-pane-list { padding: 18px 16px; }
+  .phone-pane-item { gap: 12px; }
+  .phone-cell-icon { width: 64px; }
   .phone-pane-detail { gap: 20px; padding: 16px; }
+  .phone-split.has-selection .phone-pane-detail { width: min(calc(100vw - 48px), 560px); }
   .phone-pane-back { align-items: center; color: var(--subtle); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; text-decoration: none; }
   /* With a number open, the back link becomes an arrow button in its header,
      like the agent and knowledge base pages. */
@@ -1225,6 +1259,10 @@ const css = `
    base page - refresh, re-pair and disconnect as icon buttons (names in
    their tooltips). The status sits on the details line under the number. */
 @media (max-width: 640px) {
+  .phone-pane-item { gap: 10px; min-height: 54px; }
+  .phone-cell-icon { border-radius: 0 14px 0 0; width: 50px; }
+  .phone-row-manage { display: none; }
+  .phone-row-chip.phone-status-line { height: 26px; padding: 0 9px; }
   .phone-detail-top { gap: 10px; }
   .phone-detail-title { font-size: 17px; line-height: 1.25; }
   .phone-detail-line { margin-top: 3px; row-gap: 0; }
@@ -1244,9 +1282,6 @@ const css = `
   .phone-setting-row > .phone-setting-body { display: contents; }
   .phone-setting-row .phone-assignment-grid { grid-column: 1 / -1; }
   .phone-setting-copy { margin-top: 0; }
-}
-@media (min-width: 901px) and (max-width: 1100px) {
-  .phone-pane-list { flex-basis: 230px; }
 }
 /* Wide screens: a little more room around the capped content. */
 @media (min-width: 1680px) {
@@ -1441,6 +1476,7 @@ export default function PhoneNumbersPage({ phoneNumberId }: { phoneNumberId?: st
   const [label, setLabel] = useState("");
   const [activeLogin, setActiveLogin] = useState<ApiPhoneNumber | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [listPage, setListPage] = useState(1);
   const [isStarting, setIsStarting] = useState(false);
   const [isRestarting, setIsRestarting] = useState(false);
   const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
@@ -1466,11 +1502,11 @@ export default function PhoneNumbersPage({ phoneNumberId }: { phoneNumberId?: st
     () => mode === "chat" ? chatAgents.map(normalizeChatAgent) : voiceAgents.map(normalizeVoiceAgent),
     [chatAgents, mode, voiceAgents]
   );
-  // Retell-style master-detail: the bare route opens the first number, a URL
-  // id opens that one (null while it is missing).
+  // The bare route shows the list only; a URL id opens that number in a
+  // drawer over it (null while it is missing).
   const selectedPhoneNumber = selectedId
     ? phoneNumbers.find((item) => item.id === selectedId) ?? null
-    : phoneNumbers[0] ?? null;
+    : null;
   function copyId(id: string) {
     void navigator.clipboard?.writeText(id).then(() => {
       setCopiedId(id);
@@ -1840,20 +1876,26 @@ export default function PhoneNumbersPage({ phoneNumberId }: { phoneNumberId?: st
       <main className="phone-main">
         <div className={`phone-split${phoneNumberId ? " has-selection" : ""}`}>
           <aside aria-label="Phone numbers" className="phone-pane-list">
-            <div className="phone-pane-head">
-              <Icon name="phone" size={17} sw={1.8} />
-              <h1 className="phone-pane-title">Phone Numbers</h1>
+            <header className="phone-page-head">
+              <div className="phone-page-heading">
+                <h1 className="phone-pane-title">Phone Numbers</h1>
+                <p className="phone-page-sub">
+                  {phoneNumbers.length > 0
+                    ? `${phoneNumbers.length} WhatsApp ${phoneNumbers.length === 1 ? "number" : "numbers"} linked to your agents`
+                    : "WhatsApp numbers your agents reply from"}
+                </p>
+              </div>
               <button
-                aria-label="New Number"
-                className="phone-pane-add"
+                className="phone-page-new"
                 disabled={!isAuthenticated}
                 onClick={() => setIsCreateOpen(true)}
-                title="New Number"
                 type="button"
               >
-                <Icon name="plus" size={16} sw={2.4} />
+                <Icon name="plus" size={15} sw={2.4} />
+                <span className="head-label-full">New number</span>
+                <span className="head-label-short">New</span>
               </button>
-            </div>
+            </header>
             <nav className="phone-pane-items">
               {effectiveLoadState === "loading" && phoneNumbers.length === 0 ? (
                 <PaneListSkeleton rows={4} />
@@ -1868,10 +1910,21 @@ export default function PhoneNumbersPage({ phoneNumberId }: { phoneNumberId?: st
                   ) : null}
                 </div>
               ) : phoneNumbers.length === 0 ? (
-                <p className="phone-pane-note">No phone numbers yet.</p>
+                <div className="phone-list-blank">
+                  <span className="phone-list-blank-icon">
+                    <Icon name="phone" size={22} sw={1.8} />
+                  </span>
+                  <strong>No phone numbers yet</strong>
+                  <span>
+                    {mode === "chat"
+                      ? "Pair a WhatsApp number by QR so a chat agent can reply to messages."
+                      : "Pair a WhatsApp number by QR to give your voice agents a line to call and answer on."}
+                  </span>
+                </div>
               ) : (
-                phoneNumbers.map((item) => {
+                pageOf(phoneNumbers, listPage).items.map((item) => {
                   const isActive = selectedPhoneNumber?.id === item.id;
+                  const showNumber = displayNumber(item) !== displayName(item);
                   return (
                     <Link
                       aria-current={isActive ? "page" : undefined}
@@ -1879,18 +1932,57 @@ export default function PhoneNumbersPage({ phoneNumberId }: { phoneNumberId?: st
                       href={`${dashboardHref("/phone-numbers", mode)}/${encodeURIComponent(item.id)}`}
                       key={item.id}
                     >
-                      <Icon name="phone" size={16} sw={1.8} />
-                      <span className="phone-pane-item-name notranslate">{displayName(item)}</span>
-                      <span
-                        className={`phone-pane-item-dot ${statusClass(item.status)}`}
-                        title={statusLabels[item.status]}
-                      />
+                      <span className="phone-cell-icon">
+                        <Icon name="phone" size={20} sw={1.8} />
+                      </span>
+                      <span className="phone-cell-body">
+                        <span className="phone-pane-item-name notranslate">{displayName(item)}</span>
+                        <span className="phone-pane-item-sub notranslate">
+                          WhatsApp{showNumber ? ` · ${displayNumber(item)}` : ""}
+                        </span>
+                      </span>
+                      <span className="phone-row-actions">
+                        <span className={`phone-row-chip phone-status-line ${statusClass(item.status)}`}>
+                          {item.status === "connected" ? (
+                            <Icon name="check" size={13} sw={2.4} />
+                          ) : (
+                            <span className="phone-pane-item-dot" />
+                          )}
+                          {statusLabels[item.status]}
+                        </span>
+                        <span className="phone-row-manage">
+                          Manage
+                          <Icon name="chevron" size={14} sw={2} />
+                        </span>
+                      </span>
                     </Link>
                   );
                 })
               )}
             </nav>
+            {phoneNumbers.length > 0 ? (
+              <div className="phone-list-foot">
+                <ConversationPager
+                  label="Phone number pages"
+                  noun={["number", "numbers"]}
+                  onPage={setListPage}
+                  page={pageOf(phoneNumbers, listPage).page}
+                  pageSize={LIST_PAGE_SIZE}
+                  total={phoneNumbers.length}
+                  totalPages={pageOf(phoneNumbers, listPage).totalPages}
+                />
+              </div>
+            ) : null}
           </aside>
+
+          {phoneNumberId ? (
+            <Link
+              aria-label="Close phone number"
+              className="phone-drawer-backdrop"
+              href={dashboardHref("/phone-numbers", mode)}
+              scroll={false}
+            />
+          ) : null}
 
           <section className="phone-pane-detail">
             <Link className="phone-pane-back" href={dashboardHref("/phone-numbers", mode)}>
@@ -1922,9 +2014,7 @@ export default function PhoneNumbersPage({ phoneNumberId }: { phoneNumberId?: st
                         <span className={`phone-status-line ${statusClass(selectedPhoneNumber.status)}`}>
                           {selectedPhoneNumber.status === "connected" ? (
                             <Icon name="check" size={13} sw={2.4} />
-                          ) : (
-                            <span className="phone-dot" />
-                          )}
+                          ) : null}
                           {statusLabels[selectedPhoneNumber.status]}
                         </span>
                       </span>
@@ -2003,18 +2093,6 @@ export default function PhoneNumbersPage({ phoneNumberId }: { phoneNumberId?: st
                 ) : (
                   <p>This phone number was not found. It may have been removed.</p>
                 )}
-              </div>
-            ) : effectiveLoadState === "ready" && phoneNumbers.length === 0 ? (
-              <div className="phone-empty-workspace">
-                <p>
-                  {mode === "chat"
-                    ? "No phone numbers yet. Pair a WhatsApp number by QR so a chat agent can reply to messages."
-                    : "No phone numbers yet. Pair a WhatsApp number by QR to give your voice agents a line to call and answer on."}
-                </p>
-                <button className="phone-create-btn" disabled={!isAuthenticated} onClick={() => setIsCreateOpen(true)} type="button">
-                  <Icon name="plus" size={14} stroke="#fff" sw={2.4} />
-                  New Number
-                </button>
               </div>
             ) : null}
           </section>
@@ -2105,60 +2183,40 @@ function PhoneNumberDetail({
     );
   }
 
+  const connected = phoneNumber.status === "connected";
+  const direction: AssignableDirection = mode === "chat" ? "chat" : "voice";
+  const assigned = mode === "chat" ? chatAssignment(phoneNumber.id, agents) : assignments.voice;
+  const isSaving = assigningKey === assignmentKey(phoneNumber.id, direction);
+  const connection =
+    phoneNumber.status === "connected"
+      ? {
+          title: "Connected to WhatsApp",
+          copy: phoneNumber.last_connected_at
+            ? `Linked and ready. Last connected ${formatShortDate(phoneNumber.last_connected_at)}.`
+            : "Linked and ready to send and receive messages.",
+        }
+      : phoneNumber.status === "pending_qr"
+        ? { title: "Waiting to be linked", copy: "Scan the QR code with WhatsApp on your phone, or use a pairing code." }
+        : {
+            title: statusLabels[phoneNumber.status],
+            copy: "This number isn't linked to WhatsApp right now, so its agent can't reply. Remove it and add it again with New number to link it.",
+          };
+
   return (
-    <div className="phone-detail-content">
-      <section className="phone-config-section" aria-labelledby="phone-number-details-title">
-        <div className="phone-section-head">
-          <h2 className="phone-section-title" id="phone-number-details-title">Phone Number Details</h2>
-          <div className="phone-section-copy">
-            {mode === "chat"
-              ? "Assign the chat agent that handles messages for this number."
-              : "Assign the voice agent that answers and places calls on this number."}
+    <div className="phone-detail-content phone-detail-stack">
+      <section aria-labelledby="phone-connection-title" className={`phone-card phone-conn ${statusClass(phoneNumber.status)}`}>
+        <div className="phone-card-head">
+          <span className="phone-conn-icon">
+            <Icon name={connected ? "check" : phoneNumber.status === "pending_qr" ? "link" : "logOut"} size={16} sw={2.2} />
+          </span>
+          <div className="phone-card-heading">
+            <h2 className="phone-card-title" id="phone-connection-title">{connection.title}</h2>
+            <p className="phone-card-copy">{connection.copy}</p>
           </div>
         </div>
-
-        <div className="phone-qr-layout">
-          <div className="phone-settings-grid">
-            <div className="phone-setting-row phone-setting-span">
-              <div className="phone-setting-icon">
-                <Icon name="agents" size={16} />
-              </div>
-              <div className="phone-setting-body">
-                <div>
-                  <div className="phone-setting-label">Selected Agents</div>
-                  <div className="phone-setting-copy">
-                    {mode === "chat"
-                      ? "Chat agent currently assigned to this number."
-                      : "Voice agent that answers and places calls on this number."}
-                  </div>
-                </div>
-                <div className="phone-assignment-grid phone-assignment-grid-single">
-                  {mode === "chat" ? (
-                    <AssignmentRow
-                      agent={chatAssignment(phoneNumber.id, agents)}
-                      agents={agents}
-                      direction="chat"
-                      disabled={!isAuthenticated || phoneNumber.status !== "connected" || assigningKey !== null}
-                      isSaving={assigningKey === assignmentKey(phoneNumber.id, "chat")}
-                      onChange={(agentId) => onAssignAgent(phoneNumber, "chat", agentId)}
-                    />
-                  ) : (
-                    <AssignmentRow
-                      agent={assignments.voice}
-                      agents={agents}
-                      direction="voice"
-                      disabled={!isAuthenticated || phoneNumber.status !== "connected" || assigningKey !== null}
-                      isSaving={assigningKey === assignmentKey(phoneNumber.id, "voice")}
-                      onChange={(agentId) => onAssignAgent(phoneNumber, "voice", agentId)}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="phone-qr-column">
-            {phoneNumber.status === "pending_qr" ? (
-              <WhatsAppLinkHelp
+        {phoneNumber.status === "pending_qr" ? (
+          <div className="phone-conn-link">
+            <WhatsAppLinkHelp
                 disabled={!isAuthenticated || isRestarting}
                 login={phoneNumber}
                 onRequestCode={onRequestCode}
@@ -2180,13 +2238,39 @@ function PhoneNumberDetail({
                   )
                 }
               />
-            ) : (
-              <div className="phone-qr-placeholder is-status">
-                {statusLabels[phoneNumber.status]}
-              </div>
-            )}
           </div>
+        ) : null}
+      </section>
+
+      <section aria-labelledby="phone-agent-title" className="phone-card">
+        <div className="phone-card-head">
+          <span className="phone-card-icon">
+            <Icon name="agents" size={16} />
+          </span>
+          <div className="phone-card-heading">
+            <h2 className="phone-card-title" id="phone-agent-title">
+              {mode === "chat" ? "Chat agent" : "Voice agent"}
+            </h2>
+            <p className="phone-card-copy">
+              {mode === "chat"
+                ? "The agent that answers WhatsApp messages on this number."
+                : "The agent that answers and places calls on this number."}
+            </p>
+          </div>
+          <span className={`phone-agent-state${assigned?.status === "active" ? " is-on" : ""}`}>
+            {isSaving ? "Saving…" : assigned ? assigned.status : "Not assigned"}
+          </span>
         </div>
+        <AgentSelect
+          agents={agents}
+          disabled={!isAuthenticated || !connected || assigningKey !== null}
+          label={mode === "chat" ? "Chat agent" : "Voice agent"}
+          onChange={(agentId) => onAssignAgent(phoneNumber, direction, agentId)}
+          value={assigned?.id ?? ""}
+        />
+        {!connected ? (
+          <p className="phone-card-note">Connect this number to WhatsApp to change its agent.</p>
+        ) : null}
       </section>
     </div>
   );
@@ -2194,46 +2278,6 @@ function PhoneNumberDetail({
 
 function agentOptionMeta(agent: AssignedAgent) {
   return `${agent.kind === "chat" ? "Chat" : "Voice"} agent - ${agent.status}`;
-}
-
-function AssignmentRow({
-  agent,
-  agents,
-  disabled,
-  direction,
-  isSaving,
-  onChange,
-}: {
-  agent: AssignedAgent | null;
-  agents: AssignedAgent[];
-  disabled: boolean;
-  direction: AssignableDirection;
-  isSaving: boolean;
-  onChange: (agentId: string) => void;
-}) {
-  const directionLabel = direction === "chat" ? "Chat" : "Voice";
-
-  return (
-    <div className={`phone-assignment-row${agent ? "" : " is-empty"}`}>
-      <div className="phone-assignment-head">
-        <span className="phone-assignment-direction">{directionLabel}</span>
-        {agent ? (
-          <div className="phone-assignment-meta">
-            <span>{isSaving ? "Saving..." : agent.status}</span>
-          </div>
-        ) : (
-          <div className="phone-assignment-meta">{isSaving ? "Saving..." : "Not assigned"}</div>
-        )}
-      </div>
-      <AgentSelect
-        agents={agents}
-        disabled={disabled}
-        label={`${directionLabel} agent`}
-        onChange={onChange}
-        value={agent?.id ?? ""}
-      />
-    </div>
-  );
 }
 
 function AgentSelect({

@@ -766,7 +766,7 @@ const css = `
 .calls-pane-item.is-active { background: var(--app-hover-2); box-shadow: inset 3px 0 0 var(--app-primary); }
 .calls-pane-item:focus-visible { outline: 2px solid var(--app-primary); outline-offset: -2px; }
 .calls-cell-contact { align-items: center; display: flex; gap: 12px; min-width: 0; }
-.calls-cell-icon { align-items: center; background: var(--app-green-soft); border-radius: 10px; color: var(--green); display: inline-flex; flex: 0 0 auto; height: 34px; justify-content: center; width: 34px; }
+.calls-cell-icon { align-items: center; background: var(--app-hover-2); border-radius: 10px; color: var(--app-muted); display: inline-flex; flex: 0 0 auto; height: 34px; justify-content: center; width: 34px; }
 .calls-cell-icon.is-out { background: var(--app-sky-soft); color: var(--sky); }
 .calls-pane-item-body { display: grid; gap: 2px; min-width: 0; }
 .calls-pane-item-name { font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

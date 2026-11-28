@@ -1,7 +1,9 @@
 "use client";
 
 import { DetailSkeleton } from "@/components/ui/Skeleton";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import ConversationPager from "@/components/conversations/ConversationPager";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
 import SetupVideoButton from "@/components/chat/SetupVideoButton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,6 +53,7 @@ import {
   uploadAgentFile,
   type ApiAgentFile,
   type ApiChatAgent,
+  type ChatBehaviorSection,
   type ChatMediaSection,
   type ChatHumanInterventionSection,
   type ChatWebsiteSection,
@@ -578,7 +581,8 @@ const css = `
   text-transform: uppercase;
 }
 .chat-pill.is-active { background: var(--app-green-soft); color: var(--green); }
-.chat-pill.is-inactive { background: var(--app-border); color: var(--subtle); }
+/* Paused gets its own colour (amber), so it never reads like Live. */
+.chat-pill.is-inactive { background: var(--app-amber-soft); color: var(--app-amber-text, var(--app-amber)); }
 .chat-pill-timer { color: var(--app-amber-text); font-variant-numeric: tabular-nums; }
 .chat-dot { background: currentColor; border-radius: 50%; height: 5px; width: 5px; }
 .chat-btn {
@@ -701,8 +705,13 @@ const css = `
   transition: background .18s ease, border-color .18s ease, color .18s ease;
 }
 .chat-chip:hover { border-color: var(--app-border-strong); }
-.chat-chip.is-on { background: var(--primary-soft); border-color: var(--app-primary-border); color: var(--app-primary-text); }
+/* Attached / on is a real state, so it keeps a colour (green), unlike the
+   neutral decorative accents. */
+.chat-chip.is-on { background: color-mix(in srgb, var(--app-green) 7%, transparent); border-color: color-mix(in srgb, var(--app-green) 30%, transparent); color: color-mix(in srgb, var(--app-green-text, var(--green)) 85%, var(--text)); }
+.chat-chip.is-on:hover { border-color: color-mix(in srgb, var(--app-green) 45%, transparent); }
 .chat-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-chip-add { background: transparent; border-style: dashed; border-color: var(--app-border-strong); color: var(--subtle); text-decoration: none; }
+.chat-chip-add:hover { background: var(--app-hover); color: var(--text); }
 .chat-chips-empty { color: var(--faint); font-size: 11.5px; }
 .chat-default-badge { background: var(--app-hover-2); border: 1px solid var(--app-border-strong); border-radius: 999px; color: var(--subtle); font-size: 10px; font-weight: 800; line-height: 1; padding: 3px 6px; }
 .chat-orders-on { background: var(--app-green-soft); border: 1px solid var(--app-green-border); border-radius: 999px; color: var(--green); font-weight: 800; line-height: 1; padding: 3px 7px; }
@@ -808,8 +817,152 @@ const css = `
    height to work inside instead of growing with the transcript. */
 .chat-card-conversations { display: flex; flex: 1 1 auto; flex-direction: column; height: min(640px, 72vh); min-height: 420px; }
 .chat-card-conversations > .chat-card-head { flex: 0 0 auto; }
+/* No card behind the agent's conversations: the list sits on the page. */
+/* Phones and tablets, Conversation tab: the page fits between the top bar
+   (58px) and the tab bar (62px). The agent header and tabs stay put; only the
+   conversation list scrolls, with its pager pinned under it. */
+@media (max-width: 900px) {
+  .chat-shell:has(.chat-card-conversations) > main.chat-main {
+    display: flex !important;
+    flex-direction: column;
+    height: calc(100dvh - 120px - env(safe-area-inset-bottom)) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .chat-content:has(.chat-card-conversations),
+  .chat-agent-page:has(.chat-card-conversations),
+  .chat-agent-expanded-grid:has(.chat-card-conversations),
+  .chat-editor:has(.chat-card-conversations) {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .chat-agent-page:has(.chat-card-conversations) > *,
+  .chat-editor:has(.chat-card-conversations) > * { flex: 0 0 auto; }
+  .chat-agent-page:has(.chat-card-conversations) > .chat-agent-expanded-grid,
+  .chat-editor > .chat-card-conversations { flex: 1 1 auto !important; }
+  .chat-card-conversations { height: auto !important; min-height: 0 !important; }
+  .chat-card-conversations .cv-workspace { flex: 1 1 auto; height: auto; min-height: 0; }
+  .chat-card-conversations .cv-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .chat-agent-page:has(.chat-card-conversations) .chat-tabs { position: static; }
+}
+/* Configuration tab: a section opens in a floating drawer on the right. */
+.chat-config-chevron svg { transform: rotate(-90deg); }
+.chat-config-item .chat-accordion-button[aria-expanded="true"] .chat-config-chevron svg { transform: rotate(-90deg); }
+.chat-config-backdrop { animation: chat-config-fade .2s ease; background: rgba(0,0,0,.55); border: 0; cursor: default; inset: 0; position: fixed; z-index: 90; }
+.chat-config-drawer {
+  animation: chat-config-in .24s cubic-bezier(.2,.8,.2,1);
+  background: var(--app-bg, #0a0a0b);
+  border: 1px solid var(--app-border-strong);
+  border-radius: 20px;
+  bottom: 16px;
+  box-shadow: -12px 0 32px rgba(0,0,0,.45);
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  overflow: hidden;
+  position: fixed;
+  right: 16px;
+  top: 16px;
+  width: calc(100vw - 32px);
+  z-index: 91;
+}
+.chat-config-drawer-head { align-items: center; border-bottom: 1px solid var(--border); display: flex; flex: 0 0 auto; gap: 12px; padding: 14px 16px; }
+.chat-config-drawer-heading { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
+.chat-config-drawer-title { font-size: 15px; font-weight: 700; margin: 0; }
+.chat-config-drawer-meta { color: var(--subtle); font-size: 12px; }
+.chat-config-drawer-close { align-items: center; background: transparent; border: 1px solid var(--app-border-strong); border-radius: 10px; color: var(--muted); cursor: pointer; display: inline-flex; flex: 0 0 auto; height: 34px; justify-content: center; width: 34px; }
+.chat-config-drawer-close:hover { background: var(--app-hover); color: var(--text); }
+.chat-config-drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; scrollbar-color: var(--app-border-strong) transparent; scrollbar-width: thin; }
+.chat-config-drawer-body::-webkit-scrollbar { width: 6px; }
+.chat-config-drawer-body::-webkit-scrollbar-thumb { background: var(--app-border-strong); border-radius: 6px; }
+/* The drawer is only as tall as what's in it, and scrolls past the screen. */
+.chat-config-drawer { bottom: auto; max-height: calc(100dvh - 32px); }
+/* Compact chips in the drawer, so a long list of knowledge bases or tools fits. */
+.chat-config-drawer-body .chat-chips { gap: 5px; }
+.chat-config-drawer-body .chat-chip { border-radius: 8px; font-size: 11.5px; font-weight: 600; gap: 5px; padding: 4px 9px; }
+.chat-config-drawer-body .chat-chip svg { height: 12px; width: 12px; }
+@keyframes chat-config-in { from { transform: translateX(calc(100% + 24px)); } to { transform: none; } }
+@keyframes chat-config-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 900px) {
+  .chat-config-drawer { border-radius: 16px; bottom: auto; max-height: calc(100dvh - 20px); right: 10px; top: 10px; width: calc(100vw - 20px); }
+}
+@media (prefers-reduced-motion: reduce) { .chat-config-drawer, .chat-config-backdrop { animation: none; } }
+/* Unsaved edits: a bar floating at the foot of the screen with Discard and
+   Update (edits are no longer saved as they happen). */
+.chat-unsaved-bar {
+  align-items: center;
+  animation: chat-unsaved-in .2s ease;
+  background: var(--app-surface-2, var(--surface));
+  border: 1px solid var(--app-border-strong);
+  border-radius: 14px;
+  bottom: 20px;
+  box-shadow: 0 18px 50px var(--app-shadow-color, rgba(0,0,0,.45));
+  display: flex;
+  gap: 16px;
+  left: 50%;
+  max-width: calc(100vw - 32px);
+  padding: 10px 10px 10px 16px;
+  position: fixed;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 110;
+}
+.chat-unsaved-text { align-items: center; color: var(--text); display: inline-flex; font-size: 13px; font-weight: 600; gap: 8px; white-space: nowrap; }
+.chat-unsaved-dot { background: var(--app-amber); border-radius: 50%; height: 8px; width: 8px; }
+.chat-unsaved-actions { display: inline-flex; gap: 8px; }
+@keyframes chat-unsaved-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translateX(-50%); } }
+@media (max-width: 900px) {
+  /* Phones: edge to edge with a 10px gap, so Update is never cut off. */
+  .chat-unsaved-bar {
+    animation-name: chat-unsaved-in-mobile;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    gap: 10px;
+    left: 10px;
+    max-width: none;
+    padding: 8px 8px 8px 12px;
+    right: 10px;
+    transform: none;
+    width: auto;
+  }
+  .chat-unsaved-text { flex: 1 1 auto; font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .chat-unsaved-actions { flex: 0 0 auto; gap: 6px; }
+  .chat-unsaved-actions .chat-btn { min-height: 34px; padding: 0 12px; }
+}
+@media (max-width: 420px) {
+  .chat-unsaved-text { font-size: 12px; }
+}
+@keyframes chat-unsaved-in-mobile { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .chat-unsaved-bar { animation: none; } }
+/* System prompt: the box alone, with an expand button in its corner. */
+.chat-prompt-wrap { display: flex; flex-direction: column; min-height: 0; position: relative; }
+.chat-prompt-wrap > .chat-textarea { flex: 1 1 auto; padding-right: 44px; }
+.chat-prompt-card > .chat-prompt-wrap { flex: 1 1 0; }
+.chat-prompt-card > .chat-prompt-wrap > .chat-textarea { min-height: 0 !important; resize: none; }
+.chat-card-grow > .chat-prompt-wrap { flex: 1 1 auto; }
+.chat-prompt-expand { align-items: center; background: var(--app-hover-2); border: 1px solid var(--app-border-strong); border-radius: 8px; color: var(--muted); cursor: pointer; display: inline-flex; height: 30px; justify-content: center; position: absolute; right: 8px; top: 8px; transition: background .16s ease, color .16s ease; width: 30px; }
+.chat-prompt-expand:hover { background: var(--app-hover-3, var(--app-hover)); color: var(--text); }
+.chat-prompt-modal { animation: chat-confirm-in .18s ease; background: var(--app-surface); border: 1px solid var(--app-line, var(--border)); border-radius: 18px; box-shadow: 0 30px 80px var(--app-shadow-color-strong); display: flex; flex-direction: column; gap: 12px; height: min(760px, calc(100dvh - 48px)); max-width: 920px; padding: 18px; width: 100%; }
+.chat-prompt-modal-head { align-items: center; display: flex; gap: 12px; }
+.chat-prompt-modal-title { flex: 1 1 auto; font-size: 16px; font-weight: 700; margin: 0; }
+.chat-prompt-modal-close { align-items: center; background: transparent; border: 0; border-radius: 8px; color: var(--muted); cursor: pointer; display: inline-flex; height: 32px; justify-content: center; width: 32px; }
+.chat-prompt-modal-close:hover { background: var(--app-hover); color: var(--text); }
+.chat-prompt-modal-text { flex: 1 1 auto; font-size: 14px; line-height: 1.6; min-height: 0; resize: none; }
+.chat-prompt-modal-foot { align-items: center; display: flex; gap: 12px; justify-content: space-between; }
+.chat-prompt-modal-hint { color: var(--subtle); font-size: 12px; }
+@media (max-width: 640px) {
+  .chat-prompt-modal { border-radius: 16px; height: calc(100dvh - 32px); padding: 14px; }
+}
+.chat-card.chat-card-conversations { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
 /* Its own height inside the scrolling editor, not squeezed to fit the tab. */
 .chat-config-panel { flex: 0 0 auto; }
+/* No panel behind the Configuration tab: its fields and cards sit on the page. */
+.chat-panel.chat-config-panel:not(.is-rail) { background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.chat-config-panel:not(.is-rail) > .chat-panel-head { padding-left: 2px; padding-right: 2px; }
+.chat-config-panel:not(.is-rail) > .chat-panel-body { overflow: visible; padding-left: 0; padding-right: 0; }
 .chat-config-head { align-items: flex-start; }
 /* The agent list carries its own create button, as the voice workspace does,
    so the page needs no separate header row above the columns. */
@@ -865,12 +1018,49 @@ const css = `
 .chat-pager-btn:not(:disabled):hover { background: var(--app-hover); color: var(--text); }
 .chat-pager-btn svg { transform: rotate(-90deg); }
 .chat-pager-prev svg { transform: rotate(90deg); }
-.chat-pager-num { align-items: center; background: var(--app-hover-3); border-radius: 6px; display: inline-flex; font-size: 13px; font-weight: 600; height: 28px; justify-content: center; min-width: 28px; }
+.chat-pager-wrap { flex: 0 0 auto; margin-top: auto; }
+.chat-pager-num {align-items: center; background: var(--app-hover-3); border-radius: 6px; display: inline-flex; font-size: 13px; font-weight: 600; height: 28px; justify-content: center; min-width: 28px; }
+/* All Agents as rounded card rows on the page itself, like Knowledge Base and
+   Tools: icon tile, name and facts, then status, Manage and delete. The name's
+   link stretches over the card; delete sits above that overlay. */
+.chat-workspace .chat-agent-browser { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 12px 16px 8px; }
+.chat-cards { display: flex; flex-direction: column; gap: 8px; }
+.chat-agent-card { align-items: center; background: var(--surface); border: 1px solid var(--app-border-strong); border-radius: 14px; color: var(--text); display: flex; gap: 14px; min-height: 56px; overflow: hidden; padding: 7px 12px 7px 0; position: relative; transition: background .14s ease, border-color .14s ease; }
+.chat-agent-card:hover { background: var(--app-hover); }
+.chat-agent-card:has(.chat-list-link:focus-visible) { outline: 2px solid var(--app-primary); outline-offset: 2px; }
+.chat-agent-card .chat-list-link::after { border-radius: 14px; }
+.chat-card-icon { align-items: center; align-self: stretch; background: var(--app-hover-2); border-radius: 0 16px 0 0; color: var(--app-muted); display: inline-flex; flex: 0 0 auto; justify-content: center; margin: 2px 0 -7px; width: 80px; }
+.chat-card-icon svg { height: 17px; width: 17px; }
+.chat-card-body { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
+.chat-card-name { font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-card-sub { color: var(--subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-card-actions { align-items: center; display: flex; flex: 0 0 auto; gap: 6px; }
+.chat-card-status { align-items: center; display: inline-flex; }
+.chat-card-status .chat-pill { border-radius: 7px; font-size: 9.5px; gap: 4px; height: 22px; letter-spacing: .3px; padding: 0 7px; }
+.chat-card-status .chat-pill .chat-dot { height: 4px; width: 4px; }
+.chat-card-status .chat-pill.is-active { box-shadow: inset 0 0 0 1px var(--app-green-border, transparent); }
+.chat-card-status .chat-pill.is-inactive { box-shadow: inset 0 0 0 1px var(--app-amber-border, transparent); }
+.chat-card-orders { font-size: 11px; }
+.chat-card-manage { align-items: center; border: 1px solid var(--app-border-strong); border-radius: 9px; color: var(--text); display: inline-flex; font-size: 12px; font-weight: 600; gap: 5px; height: 30px; padding: 0 10px 0 12px; transition: background .14s ease; white-space: nowrap; }
+.chat-agent-card .chat-list-delete { border-radius: 7px; height: 26px; min-height: 26px; width: 26px; }
+.chat-agent-card .chat-list-delete svg { height: 13px; width: 13px; }
+.chat-agent-card:hover .chat-card-manage { background: var(--app-hover-2); }
+.chat-card-manage svg { transform: rotate(-90deg); }
+.chat-agent-card .chat-list-delete { opacity: .6; }
+.chat-agent-card:hover .chat-list-delete, .chat-agent-card .chat-list-delete:focus-visible { opacity: 1; }
 @media (max-width: 1100px) {
-  .chat-col-edited { display: none; }
+  .chat-card-edited { display: none; }
 }
-@media (max-width: 480px) {
-  .chat-table th:nth-child(3), .chat-table td:nth-child(3) { display: none; }
+@media (max-width: 900px) {
+  .chat-workspace .chat-agent-browser { padding: 2px 0 0; }
+  .chat-agent-card { gap: 12px; }
+  .chat-card-icon { width: 64px; }
+  .chat-card-extra, .chat-card-orders { display: none; }
+}
+@media (max-width: 640px) {
+  .chat-agent-card { gap: 10px; min-height: 54px; padding-right: 10px; }
+  .chat-card-icon { border-radius: 0 14px 0 0; width: 50px; }
+  .chat-card-manage { display: none; }
 }
 /* WhatsApp's own green, matching the sidebar's support card. */
 .chat-btn-whatsapp { background: #25d366; border-color: transparent; color: #fff; text-decoration: none; }
@@ -1459,6 +1649,61 @@ const css = `
   .chat-avatar { height: 30px; width: 30px; }
   .chat-accordion-button { gap: 8px; grid-template-columns: 28px minmax(0, 1fr) minmax(0, auto) 18px; padding: 11px 10px; }
 }
+/* The title row; on phones it also holds the search icon. */
+.chat-list-titlerow { align-items: center; display: flex; gap: 10px; min-width: 0; }
+.chat-search-toggle { display: none; }
+@media (max-width: 640px) {
+  .chat-list-titlerow { justify-content: space-between; }
+  .chat-search-toggle {
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--app-border-strong);
+    border-radius: 10px;
+    color: var(--muted);
+    cursor: pointer;
+    display: inline-flex;
+    flex: 0 0 auto;
+    height: 36px;
+    justify-content: center;
+    transition: background .16s ease, color .16s ease, border-color .16s ease;
+    width: 36px;
+  }
+  .chat-search-toggle:hover, .chat-search-toggle.is-on { background: var(--app-hover); color: var(--text); }
+  .chat-search-toggle.is-on { border-color: var(--app-primary-ring-strong, var(--app-border-strong)); }
+  /* Hidden until the icon is tapped, then it slides open. */
+  .chat-list-actions .chat-search-head:not(.is-open) { display: none; }
+  .chat-list-actions .chat-search-head.is-open { animation: chat-search-open .22s cubic-bezier(.2,.8,.2,1); transform-origin: right center; }
+}
+@keyframes chat-search-open { from { opacity: 0; transform: scaleX(.3); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .chat-list-actions .chat-search-head.is-open { animation: none; } }
+/* Phones and tablets: All Agents fills the screen between the top bar (58px)
+   and the bottom tab bar (62px). The title, buttons and page numbers stay put;
+   only the agent cards scroll. Only the list page; an open agent keeps its own
+   layout. */
+@media (max-width: 900px) {
+  .chat-shell:has(.chat-workspace) > main.chat-main {
+    display: flex !important;
+    flex-direction: column;
+    height: calc(100dvh - 120px - env(safe-area-inset-bottom)) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .chat-content:has(> .chat-workspace) { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0 !important; overflow: hidden; }
+  .chat-workspace { display: flex !important; flex: 1 1 auto; flex-direction: column; min-height: 0 !important; overflow: hidden; }
+  .chat-workspace > .chat-agent-browser { display: flex; flex: 1 1 auto; flex-direction: column; height: auto !important; max-height: none !important; min-height: 0 !important; overflow: hidden !important; }
+  .chat-workspace .chat-list-head { flex: 0 0 auto; }
+  .chat-workspace .chat-table-wrap {
+    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding-bottom: 4px;
+  }
+  .chat-workspace .chat-pager-wrap { flex: 0 0 auto; margin-top: 0; }
+  .chat-workspace .chat-pager-wrap .cpg { padding: 10px 0 2px; }
+}
 `;
 
 const avatarColors = ["#52525b", "#3f3f46", "#63636b", "#4a4a52", "#5a5a63", "#44444c"];
@@ -1469,7 +1714,7 @@ function avatarColor(id: string): string {
   return avatarColors[total % avatarColors.length];
 }
 
-const LIST_PAGE_SIZE = 20;
+const LIST_PAGE_SIZE = 10;
 
 // "11/21/2026 · 14:52" in the viewer's own time zone, as Retell's Edited column.
 function formatEdited(value: string): string {
@@ -1597,6 +1842,7 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
   const showSkeleton = isLoading && !hasCachedAgents;
   const selectedId = agentId;
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [knowledgeBases, setKnowledgeBases] = useCachedState<ApiKnowledgeBase[]>("knowledge-bases", []);
   const [tools, setTools] = useCachedState<ApiTool[]>("tools", []);
   const [phoneNumbers, setPhoneNumbers] = useCachedState<ApiPhoneNumber[]>("phone-numbers", []);
@@ -1643,6 +1889,15 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
   // when the revision it was issued with is still current, so a PATCH that is
   // answered mid-sentence can never overwrite the keystrokes typed since.
   const editRevisions = useRef<Map<string, number>>(new Map());
+  // Edits are not saved as they happen (user ask 2026-11-29): an agent with
+  // unsaved edits keeps here the version last saved, and the page shows an
+  // Update button. Update sends the edited agent; Discard puts this one back.
+  // Activating, pausing and linking a number still save at once, on top of
+  // this saved version, so they never carry the unsaved edits with them.
+  const savedBaselines = useRef<Map<string, ApiChatAgent>>(new Map());
+  const [dirtyIds, setDirtyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const bumpDirty = useCallback(() => setDirtyIds(new Set(savedBaselines.current.keys())), []);
+  const [savingId, setSavingId] = useState("");
   // Read by the login poller, which must not restart on every edit: the agents
   // as they stand, and the agent a completed scan hands its number to.
   const chatAgentsRef = useRef<ApiChatAgent[]>([]);
@@ -1771,7 +2026,11 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
   }, [getToken, setChatAgents, watchLiveAgents]);
 
   const queueSave = useCallback(
-    (agent: ApiChatAgent, delay = 500) => {
+    (
+      agent: ApiChatAgent,
+      delay = 500,
+      done?: { onSaved?: () => void; onFailed?: () => void }
+    ) => {
       const previous = saveTimers.current.get(agent.id);
       if (previous) clearTimeout(previous.timer);
       const revision = editRevisions.current.get(agent.id) ?? 0;
@@ -1804,11 +2063,19 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
             agentId: saved.id,
             phoneNumberId: saved.agent.phone_number_id ?? null,
           });
+          done?.onSaved?.();
+          // Unsaved edits are still on screen: the server's copy becomes the
+          // saved version they are compared with, and the screen keeps them.
+          if (savedBaselines.current.has(agent.id)) {
+            savedBaselines.current.set(agent.id, saved);
+            return;
+          }
           if ((editRevisions.current.get(agent.id) ?? 0) !== revision) return;
           setChatAgents((current) =>
             current.map((item) => (item.id === saved.id ? saved : item))
           );
         } catch (error) {
+          done?.onFailed?.();
           console.error("[wa-login] chat agent save failed", { agentId: agent.id, error });
           setNotice({
             kind: "error",
@@ -1821,8 +2088,8 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
     [getToken, setChatAgents]
   );
 
-  // Edits update the workspace immediately and are persisted after a short
-  // debounce so typing a prompt does not issue one PATCH per keystroke.
+  // Edits update the screen at once and wait for Update. Activating, pausing
+  // and linking a number are actions, not edits: they save straight away.
   const patchSelected = useCallback(
     (patch: (agent: ApiChatAgent) => ApiChatAgent) => {
       if (!selected) return;
@@ -1831,10 +2098,89 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
       setChatAgents((current) =>
         current.map((agent) => (agent.id === selected.id ? updated : agent))
       );
-      queueSave(updated, updated.agent.status !== selected.agent.status ? 0 : 500);
+      const isAction =
+        updated.agent.status !== selected.agent.status ||
+        updated.agent.phone_number_id !== selected.agent.phone_number_id;
+      const baseline = savedBaselines.current.get(selected.id) ?? selected;
+      if (isAction) {
+        // Save the action alone, on top of the saved version.
+        const actionOnly = {
+          ...baseline,
+          agent: {
+            ...baseline.agent,
+            status: updated.agent.status,
+            phone_number_id: updated.agent.phone_number_id,
+          },
+        };
+        if (savedBaselines.current.has(selected.id)) savedBaselines.current.set(selected.id, actionOnly);
+        if (sameSettings(updated, actionOnly)) savedBaselines.current.delete(selected.id);
+        queueSave(savedBaselines.current.has(selected.id) ? actionOnly : updated, 0);
+      } else if (sameSettings(updated, baseline)) {
+        // Edited back to what is saved: nothing left to update.
+        savedBaselines.current.delete(selected.id);
+      } else if (!savedBaselines.current.has(selected.id)) {
+        savedBaselines.current.set(selected.id, selected);
+      }
+      bumpDirty();
     },
-    [queueSave, selected, setChatAgents]
+    [bumpDirty, queueSave, selected, setChatAgents]
   );
+
+  // Update: send the agent as edited.
+  const saveSelected = useCallback(() => {
+    if (!selected) return;
+    const baseline = savedBaselines.current.get(selected.id);
+    if (!baseline) return;
+    savedBaselines.current.delete(selected.id);
+    setSavingId(selected.id);
+    bumpDirty();
+    queueSave(selected, 0, {
+      onSaved: () => {
+        setSavingId("");
+        setNotice({ kind: "success", text: "Agent updated" });
+      },
+      onFailed: () => {
+        setSavingId("");
+        // Still unsaved: bring the Update button back.
+        if (!savedBaselines.current.has(selected.id)) savedBaselines.current.set(selected.id, baseline);
+        bumpDirty();
+      },
+    });
+  }, [bumpDirty, queueSave, selected]);
+
+  // Discard: put the saved version back.
+  const discardSelected = useCallback(() => {
+    if (!selected) return;
+    const baseline = savedBaselines.current.get(selected.id);
+    if (!baseline) return;
+    savedBaselines.current.delete(selected.id);
+    editRevisions.current.set(selected.id, (editRevisions.current.get(selected.id) ?? 0) + 1);
+    setChatAgents((current) => current.map((agent) => (agent.id === selected.id ? baseline : agent)));
+    bumpDirty();
+  }, [bumpDirty, selected, setChatAgents]);
+
+  const selectedIsDirty = Boolean(selected && dirtyIds.has(selected.id));
+
+  // Unsaved edits are lost on leaving: warn before a reload or closing the tab,
+  // and put the saved version back in the shared cache when the page goes.
+  useEffect(() => {
+    if (!selectedIsDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [selectedIsDirty]);
+  useEffect(() => {
+    const baselines = savedBaselines.current;
+    return () => {
+      if (baselines.size === 0) return;
+      const restore = new Map(baselines);
+      baselines.clear();
+      setChatAgents((current) => current.map((agent) => restore.get(agent.id) ?? agent));
+    };
+  }, [setChatAgents]);
 
   // assignNumber hands a number to one agent by id, which is not always the
   // selected one: the QR poller resolves the login the editor started even after
@@ -1860,7 +2206,18 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
       };
       editRevisions.current.set(agentId, (editRevisions.current.get(agentId) ?? 0) + 1);
       setChatAgents((current) => current.map((agent) => (agent.id === agentId ? updated : agent)));
-      queueSave(updated, 0);
+      // Unsaved edits stay unsaved: only the number goes, on the saved version.
+      const baseline = savedBaselines.current.get(agentId);
+      if (baseline) {
+        const numberOnly = {
+          ...baseline,
+          agent: { ...baseline.agent, phone_number_id: phoneNumberId, status: "active" as const },
+        };
+        savedBaselines.current.set(agentId, numberOnly);
+        queueSave(numberOnly, 0);
+      } else {
+        queueSave(updated, 0);
+      }
     },
     [queueSave, setChatAgents]
   );
@@ -2324,6 +2681,32 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
             <section aria-label="Chat agent" className="chat-agent-page">
               {selected ? (
                 <>
+                  {selectedIsDirty || savingId === selected.id ? (
+                    <div aria-live="polite" className="chat-unsaved-bar" role="status">
+                      <span className="chat-unsaved-text">
+                        <span className="chat-unsaved-dot" />
+                        {savingId === selected.id ? "Updating…" : "You have unsaved changes"}
+                      </span>
+                      <span className="chat-unsaved-actions">
+                        <button
+                          className="chat-btn chat-btn-secondary chat-btn-sm"
+                          disabled={savingId === selected.id}
+                          onClick={discardSelected}
+                          type="button"
+                        >
+                          Discard
+                        </button>
+                        <button
+                          className="chat-btn chat-btn-primary chat-btn-sm"
+                          disabled={savingId === selected.id}
+                          onClick={saveSelected}
+                          type="button"
+                        >
+                          {savingId === selected.id ? "Updating…" : "Update"}
+                        </button>
+                      </span>
+                    </div>
+                  ) : null}
                   <AgentHeader
                     agent={selected}
                     onDelete={() => setDeleteTargetId(selected.id)}
@@ -2413,14 +2796,33 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
           <section className="chat-workspace" aria-label="Chat agents workspace">
             <div className="chat-agent-browser">
               <div className="chat-list-head">
-                <h1 className="chat-list-title">All Agents</h1>
+                <div className="chat-list-titlerow">
+                  <h1 className="chat-list-title">All Agents</h1>
+                  {/* Phones: search hides behind this icon and opens on tap. */}
+                  <button
+                    aria-expanded={searchOpen || Boolean(query)}
+                    aria-label={searchOpen ? "Close search" : "Search agents"}
+                    className={`chat-search-toggle${searchOpen || query ? " is-on" : ""}`}
+                    onClick={() => {
+                      if (searchOpen && query) {
+                        setQuery("");
+                        setListPage(0);
+                      }
+                      setSearchOpen((open) => !open);
+                    }}
+                    type="button"
+                  >
+                    <Icon name={searchOpen ? "x" : "search"} size={15} sw={2.2} />
+                  </button>
+                </div>
                 <div className="chat-list-actions">
-                  <div className="chat-search chat-search-head">
+                  <div className={`chat-search chat-search-head${searchOpen || query ? " is-open" : ""}`}>
                     <span className="chat-search-icon">
                       <Icon name="search" size={14} sw={2.2} />
                     </span>
                     <input
                       aria-label="Search agents"
+                      autoFocus={searchOpen}
                       className="chat-input"
                       onChange={(event) => {
                         setQuery(event.target.value);
@@ -2453,61 +2855,45 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
               </div>
 
               <div className="chat-table-wrap">
-                <table className="chat-table" aria-busy={showSkeleton || undefined}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Agent Name</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Phone</th>
-                      <th className="chat-col-resources" scope="col">Knowledge &amp; Tools</th>
-                      <th className="chat-col-edited" scope="col">Edited</th>
-                      <th aria-label="Actions" className="chat-col-actions" scope="col" />
-                    </tr>
-                  </thead>
-                  <tbody>
+                <div className="chat-cards" aria-busy={showSkeleton || undefined}>
                     {showSkeleton
                       ? [0, 1, 2].map((row) => (
-                          <tr aria-hidden="true" className="chat-table-skeleton" key={row}>
-                            <td><span className="chat-skel" style={{ width: 180 }} /></td>
-                            <td><span className="chat-skel" style={{ width: 56 }} /></td>
-                            <td><span className="chat-skel" style={{ width: 120 }} /></td>
-                            <td className="chat-col-resources"><span className="chat-skel" style={{ width: 96 }} /></td>
-                            <td className="chat-col-edited"><span className="chat-skel" style={{ width: 110 }} /></td>
-                            <td className="chat-col-actions" />
-                          </tr>
+                          <div aria-hidden="true" className="chat-agent-card" key={row}>
+                            <span className="chat-card-icon" />
+                            <span className="chat-card-body">
+                              <span className="chat-skel" style={{ width: 180 }} />
+                              <span className="chat-skel" style={{ width: 240 }} />
+                            </span>
+                          </div>
                         ))
                       : pagedAgents.map((agent) => {
                           const phone = phoneNumbers.find((item) => item.id === agent.agent.phone_number_id);
                           const knowledgeCount = agent.knowledge_base?.knowledge_base_ids?.length ?? 0;
                           const toolCount = agent.tools?.tool_ids?.length ?? 0;
                           return (
-                            <tr className="chat-table-row" key={agent.id}>
-                              <td>
-                                <span className="chat-table-name">
-                                  <span className="chat-table-icon">
-                                    <Icon name="chat" size={15} />
-                                  </span>
-                                  <span className="chat-table-text">
-                                    <Link className="chat-list-link" href={`/dashboard/chat/${agent.id}`}>
-                                      {agent.agent.name}
-                                    </Link>
-                                    <span className="chat-table-sub">
-                                      {phone ? phoneNumberLabel(phone) : "No number linked"}
-                                    </span>
-                                  </span>
+                            <div className="chat-agent-card" key={agent.id}>
+                              <span className="chat-card-icon">
+                                <Icon name="chat" size={20} sw={1.8} />
+                              </span>
+                              <span className="chat-card-body">
+                                <Link className="chat-list-link chat-card-name" href={`/dashboard/chat/${agent.id}`}>
+                                  {agent.agent.name}
+                                </Link>
+                                <span className="chat-card-sub">
+                                  <span className="notranslate">{phone ? phoneNumberLabel(phone) : "No number linked"}</span>
+                                  <span className="chat-card-extra"> · {knowledgeCount} KB · {toolCount} tools</span>
+                                  <span className="chat-card-edited"> · Edited {formatEdited(agent.updated_at)}</span>
                                 </span>
-                              </td>
-                              <td><StatusPill agent={agent} /></td>
-                              <td className="chat-table-muted">{phone ? phoneNumberLabel(phone) : "-"}</td>
-                              <td className="chat-col-resources chat-table-muted">
-                                <span className="chat-table-resources">
-                                  <span>{knowledgeCount} KB</span>
-                                  <span>{toolCount} tools</span>
-                                  {agent.order?.orders_on ? <span className="chat-orders-on">Orders on</span> : null}
+                              </span>
+                              <span className="chat-card-actions">
+                                {agent.order?.orders_on ? <span className="chat-orders-on chat-card-orders">Orders on</span> : null}
+                                <span className="chat-card-status">
+                                  <StatusPill agent={agent} />
                                 </span>
-                              </td>
-                              <td className="chat-col-edited chat-table-muted">{formatEdited(agent.updated_at)}</td>
-                              <td className="chat-col-actions">
+                                <span aria-hidden="true" className="chat-card-manage">
+                                  Manage
+                                  <Icon name="chevron" size={14} sw={2} />
+                                </span>
                                 <button
                                   aria-label={`Delete ${agent.agent.name}`}
                                   className="chat-icon-btn chat-list-delete"
@@ -2517,12 +2903,11 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
                                 >
                                   <Icon name="trash" size={15} sw={2.2} />
                                 </button>
-                              </td>
-                            </tr>
+                              </span>
+                            </div>
                           );
                         })}
-                  </tbody>
-                </table>
+                </div>
                 {!showSkeleton && chatAgents.length === 0 ? (
                   <div className="chat-empty-list chat-empty-start">
                     <span>No chat agents yet.</span>
@@ -2537,27 +2922,17 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
               </div>
 
               {!showSkeleton && filtered.length > 0 ? (
-                <nav aria-label="Agent pages" className="chat-pager">
-                  <button
-                    aria-label="Previous page"
-                    className="chat-pager-btn chat-pager-prev"
-                    disabled={currentListPage === 0}
-                    onClick={() => setListPage(currentListPage - 1)}
-                    type="button"
-                  >
-                    <Icon name="chevron" size={15} sw={2.2} />
-                  </button>
-                  <span aria-current="page" className="chat-pager-num">{currentListPage + 1}</span>
-                  <button
-                    aria-label="Next page"
-                    className="chat-pager-btn"
-                    disabled={currentListPage >= listPageCount - 1}
-                    onClick={() => setListPage(currentListPage + 1)}
-                    type="button"
-                  >
-                    <Icon name="chevron" size={15} sw={2.2} />
-                  </button>
-                </nav>
+                <div className="chat-pager-wrap">
+                  <ConversationPager
+                    label="Agent pages"
+                    noun={["agent", "agents"]}
+                    onPage={(next) => setListPage(next - 1)}
+                    page={currentListPage + 1}
+                    pageSize={LIST_PAGE_SIZE}
+                    total={filtered.length}
+                    totalPages={listPageCount}
+                  />
+                </div>
               ) : null}
             </div>
           </section>
@@ -3125,6 +3500,8 @@ function Editor({
 }) {
   const isDesktop = useIsDesktop();
   const shownTab = shownEditorTab(tab, isDesktop);
+  const [promptExpanded, setPromptExpanded] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
   // Starts open on desktop, where the cards sit side by side, and closed on
   // phones; the header still shows how many files. null = not touched yet.
   const [filesChoice, setFilesOpen] = useState<boolean | null>(null);
@@ -3165,30 +3542,47 @@ function Editor({
     />
   );
 
-  const promptHead = (
-    <div className="chat-card-head">
-      <h3 className="chat-card-title">System Prompt</h3>
-      <PromptCounter value={agent.prompt?.system_prompt ?? ""} />
+  // No title or counter beside the prompt (user ask 2026-11-29): just the box,
+  // with an expand button that opens it large in a modal.
+  const promptHead = null;
+  const setPrompt = (value: string) =>
+    onPatch((current) => ({
+      ...current,
+      prompt: { ...current.prompt, system_prompt: value },
+    }));
+  const promptField = (
+    <div className="chat-prompt-wrap">
+      <textarea
+        aria-label="System prompt"
+        className="chat-textarea"
+        maxLength={SYSTEM_PROMPT_MAX_CHARS}
+        onChange={(event) => setPrompt(event.target.value)}
+        placeholder="Tell the agent who it is, what it sells and how it should reply…"
+        style={{ minHeight: 185 }}
+        value={agent.prompt?.system_prompt ?? ""}
+      />
+      <button
+        aria-label="Expand system prompt"
+        className="chat-prompt-expand"
+        onClick={() => setPromptExpanded(true)}
+        title="Expand"
+        type="button"
+      >
+        <ExpandIcon />
+      </button>
     </div>
   );
-  const promptField = (
-    <textarea
-      aria-label="System prompt"
-      className="chat-textarea"
-      maxLength={SYSTEM_PROMPT_MAX_CHARS}
-      onChange={(event) =>
-        onPatch((current) => ({
-          ...current,
-          prompt: { ...current.prompt, system_prompt: event.target.value },
-        }))
-      }
-      style={{ minHeight: 185 }}
+  const promptModal = promptExpanded ? (
+    <PromptModal
+      onClose={() => setPromptExpanded(false)}
+      onChange={setPrompt}
       value={agent.prompt?.system_prompt ?? ""}
     />
-  );
+  ) : null;
 
   return (
     <div className="chat-editor">
+      {promptModal}
       {agent.free_trial_ended ? <FreeTrialEndedCard /> : null}
       {trialOver(agent) ? (
         <FreeTrialLimitModal key={agent.id} limit={agent.free_trial?.limit} />
@@ -3219,13 +3613,10 @@ function Editor({
 
       {shownTab === "conversation" ? (
         <div className="chat-card chat-card-conversations">
-          <div className="chat-card-head">
-            <h3 className="chat-card-title">Conversations</h3>
-          </div>
           {/* Keyed by agent: a different agent is a different inbox, so the
               workspace starts over rather than carrying the previous agent's
-              selection and filters into it. */}
-          <ChatConversationsWorkspace agentId={agent.id} key={agent.id} />
+              selection and filters into it. The title sits in its toolbar row. */}
+          <ChatConversationsWorkspace agentId={agent.id} key={agent.id} title="Conversations" />
         </div>
       ) : isDesktop ? (
         <div className="chat-editor-columns">
@@ -3267,25 +3658,44 @@ function Editor({
             {promptField}
           </div>
 
-          {humanCard}
-          {filesCard}
-          {websiteCard}
+          {/* Phones: each of these opens in a drawer at the side. */}
+          <ConfigDrawerContext.Provider value>
+            {humanCard}
+            {filesCard}
+            {websiteCard}
 
-          {/* Configuration opens with its Tools section unfolded, Take Order in it. */}
-          {orderTool ? (
-            <button
-              className="chat-card chat-order-shortcut"
-              onClick={() => onSelectTab("configuration")}
-              type="button"
-            >
-              <Icon name="bag" size={16} />
-              <span className="chat-accordion-title">Take Order</span>
-              <span className="chat-accordion-meta">{takesOrders ? "On" : "Off"}</span>
-              <span className="chat-order-shortcut-arrow">
-                <Icon name="chevron" size={16} sw={2.4} />
-              </span>
-            </button>
-          ) : null}
+            {orderTool && agent.order ? (
+              <div className="chat-card chat-files-card is-rail">
+                <ConfigSection
+                  icon="bag"
+                  id="orders"
+                  isOpen={orderOpen}
+                  meta={takesOrders ? "On" : "Off"}
+                  onToggle={(next) => setOrderOpen(next !== null)}
+                  title="Take Order"
+                >
+                  <div className="chat-order-settings">
+                    <MediaToggle
+                      label="Enable order taking"
+                      on={takesOrders}
+                      onToggle={() =>
+                        onPatch((current) => {
+                          const others = (current.tools?.tool_ids ?? []).filter((id) => id !== orderTool.id);
+                          return {
+                            ...current,
+                            tools: { tool_ids: takesOrders ? others : [...others, orderTool.id] },
+                            order: { ...current.order, order_enabled: !takesOrders },
+                          };
+                        })
+                      }
+                    />
+                    <OrderInstructionsField agent={agent} on={takesOrders} onPatch={onPatch} />
+                    <OrderAlertField agent={agent} onPatch={onPatch} />
+                  </div>
+                </ConfigSection>
+              </div>
+            ) : null}
+          </ConfigDrawerContext.Provider>
         </>
       )}
     </div>
@@ -3552,6 +3962,208 @@ function PromptCounter({ value }: { value: string }) {
     <span className={`chat-char-count ${state}`} aria-live="polite">
       {count.toLocaleString()} / {SYSTEM_PROMPT_MAX_CHARS.toLocaleString()}
     </span>
+  );
+}
+
+// Whether two versions of an agent would save the same settings.
+function sameSettings(a: ApiChatAgent, b: ApiChatAgent) {
+  return JSON.stringify(toChatAgentPayload(a)) === JSON.stringify(toChatAgentPayload(b));
+}
+
+function ExpandIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" height="15" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="15">
+      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+    </svg>
+  );
+}
+
+// A text box with an expand button in its corner that opens it large in a
+// modal (user ask 2026-11-29). The modal edits the same value. It is put in
+// the page shell rather than in place, so a label around the box can't send
+// clicks inside the modal back to the small box.
+function ExpandableTextarea({
+  disabled,
+  hint = "Press Update on the page to save your changes.",
+  maxLength,
+  minHeight,
+  onValueChange,
+  placeholder,
+  title,
+  value,
+  ...rest
+}: {
+  disabled?: boolean;
+  hint?: string;
+  maxLength?: number;
+  minHeight?: number;
+  onValueChange: (value: string) => void;
+  placeholder?: string;
+  title: string;
+  value: string;
+} & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange" | "value" | "title">) {
+  const [open, setOpen] = useState(false);
+  const [host, setHost] = useState<Element | null>(null);
+  return (
+    <div className="chat-prompt-wrap">
+      <textarea
+        {...rest}
+        className="chat-textarea"
+        disabled={disabled}
+        maxLength={maxLength}
+        onChange={(event) => onValueChange(event.target.value)}
+        placeholder={placeholder}
+        style={minHeight ? { minHeight } : undefined}
+        value={value}
+      />
+      <button
+        aria-label={`Expand: ${title}`}
+        className="chat-prompt-expand"
+        disabled={disabled}
+        onClick={(event) => {
+          event.preventDefault();
+          setHost(event.currentTarget.closest(".chat-shell") ?? document.body);
+          setOpen(true);
+        }}
+        title="Expand"
+        type="button"
+      >
+        <ExpandIcon />
+      </button>
+      {open && host
+        ? createPortal(
+            <TextModal
+              hint={hint}
+              maxLength={maxLength}
+              onChange={onValueChange}
+              onClose={() => setOpen(false)}
+              placeholder={placeholder}
+              title={title}
+              value={value}
+            />,
+            host
+          )
+        : null}
+    </div>
+  );
+}
+
+// Any long text opened large: a title, a character count when there is a cap,
+// the box, and Done.
+function TextModal({
+  hint,
+  maxLength,
+  onChange,
+  onClose,
+  placeholder,
+  title,
+  value,
+}: {
+  hint: string;
+  maxLength?: number;
+  onChange: (value: string) => void;
+  onClose: () => void;
+  placeholder?: string;
+  title: string;
+  value: string;
+}) {
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="chat-confirm-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div aria-label={title} aria-modal="true" className="chat-prompt-modal" role="dialog">
+        <div className="chat-prompt-modal-head">
+          <h2 className="chat-prompt-modal-title">{title}</h2>
+          {maxLength ? (
+            <span className="chat-char-count">
+              {Array.from(value).length.toLocaleString()} / {maxLength.toLocaleString()}
+            </span>
+          ) : null}
+          <button aria-label="Close" className="chat-prompt-modal-close" onClick={onClose} type="button">
+            <Icon name="x" size={16} sw={2.2} />
+          </button>
+        </div>
+        <textarea
+          aria-label={title}
+          autoFocus
+          className="chat-textarea chat-prompt-modal-text"
+          maxLength={maxLength}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          value={value}
+        />
+        <div className="chat-prompt-modal-foot">
+          <span className="chat-prompt-modal-hint">{hint}</span>
+          <button className="chat-btn chat-btn-primary" onClick={onClose} type="button">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// The system prompt opened large, for writing a long one. It edits the same
+// value as the box on the card; Done closes it and Update on the page saves.
+function PromptModal({
+  onChange,
+  onClose,
+  value,
+}: {
+  onChange: (value: string) => void;
+  onClose: () => void;
+  value: string;
+}) {
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="chat-confirm-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div aria-labelledby="chat-prompt-modal-title" aria-modal="true" className="chat-prompt-modal" role="dialog">
+        <div className="chat-prompt-modal-head">
+          <h2 className="chat-prompt-modal-title" id="chat-prompt-modal-title">System prompt</h2>
+          <PromptCounter value={value} />
+          <button aria-label="Close" className="chat-prompt-modal-close" onClick={onClose} type="button">
+            <Icon name="x" size={16} sw={2.2} />
+          </button>
+        </div>
+        <textarea
+          aria-label="System prompt"
+          autoFocus
+          className="chat-textarea chat-prompt-modal-text"
+          maxLength={SYSTEM_PROMPT_MAX_CHARS}
+          onChange={(event) => onChange(event.target.value)}
+          value={value}
+        />
+        <div className="chat-prompt-modal-foot">
+          <span className="chat-prompt-modal-hint">Press Update on the page to save your changes.</span>
+          <button className="chat-btn chat-btn-primary" onClick={onClose} type="button">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -3980,7 +4592,8 @@ function ConfigPanel({
   // On desktop Orders starts open so the switch is seen, unless the agent has no
   // number: it can't answer anyone until that is done, so linking one comes first.
   const [openSection, setOpenSection] = useState<ConfigSectionId | null>(
-    rail ? (rail.numberSetup ? "phone-number" : "orders") : "tools"
+    // Nothing open at first: outside the rail a section opens as a drawer.
+    rail ? (rail.numberSetup ? "phone-number" : null) : null
   );
   const attachedKbs = agent.knowledge_base?.knowledge_base_ids ?? [];
   const attachedTools = agent.tools?.tool_ids ?? [];
@@ -4003,6 +4616,7 @@ function ConfigPanel({
     list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
 
   return (
+    <ConfigDrawerContext.Provider value={!rail}>
     <div className={`chat-panel chat-config-panel${rail ? " is-rail" : ""}`}>
       {rail ? null : (
         <div className="chat-panel-head chat-config-head">
@@ -4084,9 +4698,11 @@ function ConfigPanel({
             title="Knowledge Base"
           >
             {knowledgeBases.length === 0 ? (
-              <div className="chat-chips-empty">
-                No knowledge bases yet — create one in{" "}
-                <Link href="/dashboard/knowledge-base">Knowledge Base</Link>.
+              <div className="chat-chips">
+                <Link className="chat-chip chat-chip-add" href="/dashboard/knowledge-base?new=1">
+                  <Icon name="plus" size={13} sw={2.4} />
+                  <span>Add knowledge base</span>
+                </Link>
               </div>
             ) : (
               <div className="chat-chips">
@@ -4115,6 +4731,10 @@ function ConfigPanel({
                     </button>
                   );
                 })}
+                <Link className="chat-chip chat-chip-add" href="/dashboard/knowledge-base?new=1">
+                  <Icon name="plus" size={13} sw={2.4} />
+                  <span>Add knowledge base</span>
+                </Link>
               </div>
             )}
           </ConfigSection>
@@ -4139,6 +4759,12 @@ function ConfigPanel({
                     send message tool in <Link href="/dashboard/tools">Tools</Link>.
                   </>
                 )}
+                <div className="chat-chips" style={{ marginTop: 10 }}>
+                  <Link className="chat-chip chat-chip-add" href="/dashboard/tools?new=1">
+                    <Icon name="plus" size={13} sw={2.4} />
+                    <span>Create tool</span>
+                  </Link>
+                </div>
               </div>
             ) : (
               <div className="chat-chips">
@@ -4168,6 +4794,10 @@ function ConfigPanel({
                     </button>
                   );
                 })}
+                <Link className="chat-chip chat-chip-add" href="/dashboard/tools?new=1">
+                  <Icon name="plus" size={13} sw={2.4} />
+                  <span>Create tool</span>
+                </Link>
               </div>
             )}
             {!rail && orderTool && attachedTools.includes(orderTool.id) ? (
@@ -4201,7 +4831,7 @@ function ConfigPanel({
               isOpen={openSection === "orders"}
               meta={takesOrders ? "On" : "Off"}
               onToggle={setOpenSection}
-              title="Orders"
+              title="Take Order"
             >
               <div className="chat-order-settings">
                 <MediaToggle
@@ -4246,9 +4876,9 @@ function ConfigPanel({
               icon="spark"
               id="behavior"
               isOpen={openSection === "behavior"}
-              meta={agent.behavior.short_replies ? "Short replies" : "Normal"}
+              meta={agentRulesMeta(agent.behavior)}
               onToggle={setOpenSection}
-              title="Agent Behavior"
+              title="Agent Rules"
             >
               <div className="chat-media-settings">
                 <MediaToggle
@@ -4258,17 +4888,59 @@ function ConfigPanel({
                   onToggle={() =>
                     onPatch((current) => ({
                       ...current,
-                      behavior: { short_replies: !(current.behavior?.short_replies ?? true) },
+                      // Spread, so the rules typed below are kept.
+                      behavior: {
+                        ...current.behavior,
+                        short_replies: !(current.behavior?.short_replies ?? true),
+                      },
                     }))
                   }
                 />
+                {agent.behavior.agent_rules !== undefined ? (
+                  <label className="chat-field">
+                    <span className="chat-control-label">Your rules</span>
+                    <ExpandableTextarea
+                      maxLength={4000}
+                      minHeight={120}
+                      onValueChange={(value) =>
+                        onPatch((current) => ({
+                          ...current,
+                          behavior: {
+                            short_replies: current.behavior?.short_replies ?? true,
+                            ...current.behavior,
+                            agent_rules: value,
+                          },
+                        }))
+                      }
+                      title="Your rules"
+                      placeholder={[
+                        "e.g.",
+                        "- Never offer discounts.",
+                        "- Don't share prices that aren't in the prompt.",
+                        "- Keep every reply under 2 lines.",
+                        "- If you don't know the answer, say a person will reply soon.",
+                      ].join("\n")}
+                      value={agent.behavior.agent_rules}
+                    />
+                    <span className="chat-field-hint">
+                      The agent follows these on every reply, on top of its prompt. Leave it empty for no rules.
+                    </span>
+                  </label>
+                ) : null}
               </div>
             </ConfigSection>
           ) : null}
         </div>
       </div>
     </div>
+    </ConfigDrawerContext.Provider>
   );
+}
+
+// The Agent Rules card's summary: reply length, and whether rules are set.
+function agentRulesMeta(behavior: ChatBehaviorSection) {
+  const length = behavior.short_replies ? "Short replies" : "Normal";
+  return behavior.agent_rules?.trim() ? `${length} · Rules set` : length;
 }
 
 function formatFileSize(bytes: number) {
@@ -4471,13 +5143,13 @@ function HumanInterventionCard({
           ) : null}
           <label className="chat-field">
             <span className="chat-control-label">When should a person step in?</span>
-            <textarea
-              className="chat-textarea"
+            <ExpandableTextarea
               disabled={!enabled}
               maxLength={1000}
-              onChange={(event) => setHuman({ human_intervention_description: event.target.value })}
+              minHeight={88}
+              onValueChange={(value) => setHuman({ human_intervention_description: value })}
               placeholder="e.g. The customer is angry, asks for a refund, or wants to talk to a person."
-              style={{ minHeight: 88 }}
+              title="When should a person step in?"
               value={description}
             />
           </label>
@@ -4853,13 +5525,14 @@ function AgentFilesSection({
                 )}
                 {editingId === file.id ? (
                   <div className="chat-file-edit">
-                    <textarea
+                    <ExpandableTextarea
                       aria-label={`When should the agent send ${file.file_name}?`}
                       autoFocus
-                      className="chat-textarea"
+                      hint="Press Save to keep the new description."
                       maxLength={AGENT_FILE_DESCRIPTION_MAX}
-                      onChange={(event) => setEditText(event.target.value)}
-                      style={{ minHeight: 76 }}
+                      minHeight={76}
+                      onValueChange={setEditText}
+                      title={`When should the agent send ${file.file_name}?`}
                       value={editText}
                     />
                     <span className="chat-file-actions">
@@ -4919,12 +5592,13 @@ function AgentFilesSection({
             </span>
             <label className="chat-field">
               <span className="chat-control-label">When should the agent send this?</span>
-              <textarea
-                className="chat-textarea"
+              <ExpandableTextarea
+                hint="Press Upload to add the file with this description."
                 maxLength={AGENT_FILE_DESCRIPTION_MAX}
-                onChange={(event) => setDescription(event.target.value)}
+                minHeight={76}
+                onValueChange={setDescription}
                 placeholder="When someone asks for the menu or the prices."
-                style={{ minHeight: 76 }}
+                title="When should the agent send this?"
                 value={description}
               />
             </label>
@@ -4988,15 +5662,15 @@ function OrderInstructionsField({
   return (
     <label className="chat-field">
       <span className="chat-control-label">Order instructions</span>
-      <textarea
-        className="chat-textarea"
+      <ExpandableTextarea
         maxLength={4000}
-        onChange={(event) =>
+        onValueChange={(value) =>
           onPatch((current) => ({
             ...current,
-            order: { ...current.order, order_instructions: event.target.value },
+            order: { ...current.order, order_instructions: value },
           }))
         }
+        title="Order instructions"
         placeholder="Only take orders for our menu items. Always ask for name, phone and delivery address. Email is optional. Read the order back and get a yes before placing it. Delivery only inside Dhaka."
         value={agent.order?.order_instructions ?? ""}
       />
@@ -5235,6 +5909,10 @@ function MediaToggle({
   );
 }
 
+// In the Configuration tab a section opens in a drawer at the side (user ask
+// 2026-11-29); the desktop side rail keeps opening sections in place.
+const ConfigDrawerContext = createContext(false);
+
 function ConfigSection({
   children,
   icon,
@@ -5252,6 +5930,69 @@ function ConfigSection({
   onToggle: (next: ConfigSectionId | null) => void;
   title: string;
 }) {
+  const asDrawer = useContext(ConfigDrawerContext);
+  useEffect(() => {
+    if (!asDrawer || !isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onToggle(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [asDrawer, isOpen, onToggle]);
+
+  if (asDrawer) {
+    return (
+      <div className="chat-accordion-item chat-config-item">
+        <button
+          aria-expanded={isOpen}
+          aria-haspopup="dialog"
+          className="chat-accordion-button"
+          onClick={() => onToggle(id)}
+          type="button"
+        >
+          <span className="chat-accordion-icon">
+            <Icon name={icon} size={16} />
+          </span>
+          <span className="chat-accordion-title">{title}</span>
+          <span className="chat-accordion-meta">{meta}</span>
+          <span className="chat-accordion-chevron chat-config-chevron">
+            <Icon name="chevron" size={16} sw={2.4} />
+          </span>
+        </button>
+        {isOpen ? (
+          <>
+            <button
+              aria-label={`Close ${title}`}
+              className="chat-config-backdrop"
+              onClick={() => onToggle(null)}
+              type="button"
+            />
+            <aside aria-label={title} aria-modal="true" className="chat-config-drawer" role="dialog">
+              <div className="chat-config-drawer-head">
+                <span className="chat-accordion-icon">
+                  <Icon name={icon} size={16} />
+                </span>
+                <div className="chat-config-drawer-heading">
+                  <h2 className="chat-config-drawer-title">{title}</h2>
+                  <span className="chat-config-drawer-meta">{meta}</span>
+                </div>
+                <button
+                  aria-label="Close"
+                  className="chat-config-drawer-close"
+                  onClick={() => onToggle(null)}
+                  type="button"
+                >
+                  <Icon name="x" size={16} sw={2.2} />
+                </button>
+              </div>
+              <div className="chat-config-drawer-body">{children}</div>
+            </aside>
+          </>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className={`chat-accordion-item${isOpen ? " is-open" : ""}`}>
       <button

@@ -3,8 +3,9 @@
 import { PaneListSkeleton } from "@/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import ConversationPager, { LIST_PAGE_SIZE, pageOf } from "@/components/conversations/ConversationPager";
 import { useAuth } from "@clerk/nextjs";
-import { AlertTriangle, ArrowLeft, Check, Phone, RefreshCw, Search, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, Phone, RefreshCw, Search, Users } from "lucide-react";
 import { DashboardSidebar } from "@/components/nav/DashboardSidebar";
 import { rt } from "@/components/nav/RetellPage";
 import { useCachedState } from "@/lib/pageCache";
@@ -27,6 +28,7 @@ export default function GroupsPage() {
   const [loading, setLoading] = useState(!hasCachedNumbers);
   const [loadError, setLoadError] = useState("");
   const [numberId, setNumberId] = useState("");
+  const [listPage, setListPage] = useState(1);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   useEffect(() => {
@@ -51,12 +53,11 @@ export default function GroupsPage() {
   }, [notice]);
 
   const linked = numbers.filter((number) => number.phone_number);
-  // Retell-style master-detail: the first connected number is open until
-  // another is picked; numberId is only the explicit pick (on phones it swaps
-  // the list pane for the detail pane).
-  const selected =
-    linked.find((number) => number.id === numberId && number.status === "connected") ??
-    linked.find((number) => number.status === "connected");
+  // The numbers are the list; a picked one's groups slide in as a drawer.
+  const selected = numberId
+    ? linked.find((number) => number.id === numberId && number.status === "connected")
+    : undefined;
+  const connectedCount = linked.filter((number) => number.status === "connected").length;
 
   return (
     <div className="grp-shell app-accent-green">
@@ -64,48 +65,101 @@ export default function GroupsPage() {
       <DashboardSidebar activeLabel="Groups" stackBelow={900} />
 
       <main className="grp-main">
-        <div className={`grp-split${numberId ? " has-selection" : ""}`}>
+        <div className={`grp-split${selected ? " has-selection" : ""}`}>
           <aside aria-label="Numbers" className="grp-pane-list">
-            <div className="grp-pane-head">
-              <Users size={17} strokeWidth={1.8} />
-              <h1 className="grp-pane-title">Groups</h1>
-            </div>
-            <p className="grp-pane-hint">Pick a number, then switch the AI on in the groups you want it to answer.</p>
+            <header className="grp-pane-head">
+              <div className="grp-page-heading">
+                <h1 className="grp-pane-title">Groups</h1>
+                <p className="grp-pane-hint">Pick a number, then switch the AI on in the groups you want it to answer.</p>
+              </div>
+            </header>
             <nav className="grp-pane-items">
               {loading && !linked.length ? (
                 <PaneListSkeleton rows={3} />
               ) : loadError && !linked.length ? (
                 <p className="grp-pane-note">{loadError}</p>
               ) : !linked.length ? (
-                <p className="grp-pane-note">No WhatsApp number yet.</p>
+                <div className="grp-empty">
+                  <span className="grp-empty-icon">
+                    <Phone size={22} strokeWidth={1.8} />
+                  </span>
+                  <h3 className="grp-empty-title">No WhatsApp number yet</h3>
+                  <p className="grp-empty-copy">Connect a number first. Its groups will show up here.</p>
+                  <Link className="grp-btn grp-btn-primary" href="/dashboard/phone-numbers">
+                    Go to Phone Numbers
+                  </Link>
+                </div>
               ) : (
-                linked.map((number) => {
-                  const online = number.status === "connected";
-                  const isActive = selected?.id === number.id;
-                  return (
-                    <button
-                      aria-current={isActive ? "true" : undefined}
-                      className={`grp-pane-item${isActive ? " is-active" : ""}`}
-                      disabled={!online}
-                      key={number.id}
-                      onClick={() => setNumberId(number.id)}
-                      title={online ? undefined : "Reconnect this number on the Phone Numbers page to see its groups"}
-                      type="button"
-                    >
-                      <Phone size={16} strokeWidth={1.8} />
-                      <span className="grp-pane-item-body">
-                        <span className="grp-pane-item-name notranslate">{number.label || number.phone_number}</span>
-                        <span className="grp-pane-item-sub">
-                          {online ? (number.label ? number.phone_number : "Connected") : "Offline"}
+                <>
+                  {connectedCount === 0 ? (
+                    <div className="grp-empty-line">
+                      <strong>No connected number</strong>
+                      <span>Reconnect a number on the Phone Numbers page to see its groups.</span>
+                    </div>
+                  ) : null}
+                  {pageOf(linked, listPage).items.map((number) => {
+                    const online = number.status === "connected";
+                    const isActive = selected?.id === number.id;
+                    return (
+                      <button
+                        aria-current={isActive ? "true" : undefined}
+                        className={`grp-pane-item${isActive ? " is-active" : ""}`}
+                        disabled={!online}
+                        key={number.id}
+                        onClick={() => setNumberId(number.id)}
+                        title={online ? undefined : "Reconnect this number on the Phone Numbers page to see its groups"}
+                        type="button"
+                      >
+                        <span className="grp-cell-icon">
+                          <Users size={20} strokeWidth={1.8} />
                         </span>
-                      </span>
-                      <span className={`grp-dot${online ? " is-online" : ""}`} />
-                    </button>
-                  );
-                })
+                        <span className="grp-pane-item-body">
+                          <span className="grp-pane-item-name notranslate">{number.label || number.phone_number}</span>
+                          <span className="grp-pane-item-sub notranslate">
+                            WhatsApp{number.label ? ` · ${number.phone_number}` : ""}
+                          </span>
+                        </span>
+                        <span className="grp-row-actions">
+                          <span className={`grp-row-chip${online ? " is-online" : ""}`}>
+                            {online ? <Check size={13} strokeWidth={2.4} /> : <span className="grp-dot" />}
+                            {online ? "Connected" : "Offline"}
+                          </span>
+                          {online ? (
+                            <span className="grp-row-manage">
+                              Groups
+                              <ChevronRight size={14} />
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </>
               )}
             </nav>
+            {linked.length > 0 ? (
+              <div className="grp-list-foot">
+                <ConversationPager
+                  label="Number pages"
+                  noun={["number", "numbers"]}
+                  onPage={setListPage}
+                  page={pageOf(linked, listPage).page}
+                  pageSize={LIST_PAGE_SIZE}
+                  total={linked.length}
+                  totalPages={pageOf(linked, listPage).totalPages}
+                />
+              </div>
+            ) : null}
           </aside>
+
+          {selected ? (
+            <button
+              aria-label="Close groups"
+              className="grp-drawer-backdrop"
+              onClick={() => setNumberId("")}
+              type="button"
+            />
+          ) : null}
 
           <section className="grp-pane-detail">
             <button className="grp-pane-back" onClick={() => setNumberId("")} type="button">
@@ -129,22 +183,6 @@ export default function GroupsPage() {
                 </header>
                 <GroupsPanel key={selected.id} number={selected} onNotice={setNotice} />
               </>
-            ) : !loading && !loadError && !linked.length ? (
-              <div className="grp-empty">
-                <span className="grp-empty-icon">
-                  <Phone size={28} strokeWidth={1.6} />
-                </span>
-                <h3 className="grp-empty-title">No WhatsApp number yet</h3>
-                <p className="grp-empty-copy">Connect a number first. Its groups will show up here.</p>
-                <Link className="grp-btn grp-btn-primary" href="/dashboard/phone-numbers">
-                  Go to Phone Numbers
-                </Link>
-              </div>
-            ) : linked.length ? (
-              <div className="grp-empty-line">
-                <strong>No connected number</strong>
-                <span>Reconnect a number on the Phone Numbers page to see its groups.</span>
-              </div>
             ) : null}
           </section>
         </div>
@@ -414,23 +452,53 @@ const css = `
 .grp-toast-success { background: var(--app-toast-success-bg); border: 1px solid var(--app-green-border); color: var(--app-toast-success-text); }
 .grp-toast-error { background: var(--app-toast-error-bg); border: 1px solid var(--app-rose-border-strong); color: var(--app-rose-text); }
 /* Retell-style master-detail: numbers in a list pane, the open one's groups beside it. */
+/* Like Knowledge Base, Tools and Phone Numbers: no frame around the page, the
+   numbers as rounded card rows, and a picked number's groups in a drawer. */
+@media (min-width: 901px) {
+  .grp-shell > main.grp-main.grp-main { border-color: transparent; }
+}
 .grp-split { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
-.grp-pane-list { border-right: 1px solid var(--app-border); display: flex; flex: 0 0 290px; flex-direction: column; min-height: 0; min-width: 0; padding: 16px; }
-.grp-pane-head { align-items: center; border-bottom: 1px solid var(--app-border); color: var(--app-text); display: flex; gap: 10px; min-height: 46px; padding: 0 2px 14px; }
-.grp-pane-title { flex: 1; font-size: 14.5px; font-weight: 600; margin: 0; }
-.grp-pane-hint { color: var(--app-subtle); font-size: 12px; line-height: 1.5; margin: 10px 2px 0; }
-.grp-pane-items { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; padding-top: 10px; }
-.grp-pane-item { align-items: center; background: transparent; border: 0; border-radius: 8px; color: var(--app-muted); cursor: pointer; display: flex; gap: 10px; min-height: 48px; padding: 6px 10px; text-align: left; transition: background .16s ease, color .16s ease; width: 100%; }
-.grp-pane-item > svg { color: var(--app-text); flex-shrink: 0; }
-.grp-pane-item:hover:not(:disabled) { background: var(--app-hover); color: var(--app-text); }
-.grp-pane-item.is-active { background: var(--app-hover-2); color: var(--app-text); }
-.grp-pane-item:disabled { cursor: not-allowed; opacity: .5; }
-.grp-pane-item-body { display: grid; flex: 1; gap: 1px; min-width: 0; }
-.grp-pane-item-name { color: var(--app-text); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grp-pane-item-sub { color: var(--app-subtle); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-pane-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 18px; min-height: 0; min-width: 0; overflow-y: auto; padding: 28px 32px 24px; }
+.grp-pane-head { color: var(--app-text); }
+.grp-page-heading { min-width: 0; }
+.grp-pane-title { font-size: 22px; font-weight: 650; letter-spacing: -.3px; margin: 0; }
+.grp-pane-hint { color: var(--app-subtle); font-size: 13px; line-height: 1.5; margin: 4px 0 0; }
+.grp-pane-items { display: flex; flex-direction: column; gap: 8px; }
+.grp-pane-item { align-items: center; background: var(--app-surface); border: 1px solid var(--app-border-strong); border-radius: 14px; color: var(--app-text); cursor: pointer; display: flex; flex: 0 0 auto; gap: 14px; min-height: 56px; overflow: hidden; padding: 7px 12px 7px 0; text-align: left; transition: background .14s ease, border-color .14s ease; width: 100%; }
+.grp-pane-item:hover:not(:disabled) { background: var(--app-hover); }
+.grp-pane-item.is-active { background: var(--app-hover-2); border-color: var(--app-primary-ring, var(--app-border-strong)); }
+.grp-pane-item:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 2px; }
+.grp-pane-item:disabled { cursor: not-allowed; opacity: .55; }
+.grp-cell-icon { align-items: center; align-self: stretch; background: var(--app-hover-2); border-radius: 0 16px 0 0; color: var(--app-muted); display: inline-flex; flex: 0 0 auto; justify-content: center; margin: 2px 0 -7px; width: 80px; }
+.grp-pane-item-body { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
+.grp-pane-item-name { color: var(--app-text); font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-pane-item-sub { color: var(--app-subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-row-actions { align-items: center; display: flex; flex: 0 0 auto; gap: 8px; }
+.grp-row-chip { align-items: center; background: var(--app-hover-2); border-radius: 9px; color: var(--app-subtle); display: inline-flex; font-size: 12px; font-weight: 600; gap: 6px; height: 28px; padding: 0 10px; white-space: nowrap; }
+.grp-row-chip.is-online { color: var(--app-green-text, var(--app-green)); }
+.grp-row-manage { align-items: center; border: 1px solid var(--app-border-strong); border-radius: 9px; color: var(--app-text); display: inline-flex; font-size: 12px; font-weight: 600; gap: 5px; height: 30px; padding: 0 10px 0 12px; transition: background .14s ease; white-space: nowrap; }
+.grp-pane-item:hover:not(:disabled) .grp-row-manage { background: var(--app-hover-2); }
 .grp-pane-note { color: var(--app-subtle); font-size: 13px; margin: 0; padding: 6px 4px; }
+.grp-list-foot { flex: 0 0 auto; margin-top: auto; }
+/* Phones and tablets: the page fits between the top bar (58px) and the tab bar
+   (62px); the title and page numbers stay put and only the cards scroll. */
+@media (max-width: 900px) {
+  .grp-shell:has(.grp-pane-list) > main.grp-main { display: flex !important; flex-direction: column; height: calc(100dvh - 120px - env(safe-area-inset-bottom)) !important; min-height: 0 !important; overflow: hidden !important; }
+  .grp-split { flex: 1 1 auto; min-height: 0 !important; overflow: hidden; }
+  .grp-pane-list { flex: 1 1 auto; min-height: 0 !important; overflow: hidden !important; padding-bottom: 8px !important; }
+  .grp-pane-items { -webkit-overflow-scrolling: touch; flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: 4px; }
+  .grp-list-foot { margin-top: 0; }
+  .grp-list-foot .cpg { padding: 10px 0 2px; }
+}
 .grp-pane-detail { display: flex; flex: 1; flex-direction: column; gap: 20px; min-height: 0; min-width: 0; overflow-y: auto; padding: 24px 24px 32px; }
-.grp-pane-back { display: none; }
+.grp-pane-back { align-items: center; align-self: flex-start; background: none; border: 0; color: var(--app-subtle); cursor: pointer; display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; padding: 0; }
+.grp-pane-back:hover { color: var(--app-text); }
+.grp-split:not(.has-selection) .grp-pane-detail { display: none; }
+.grp-drawer-backdrop { display: none; }
+.grp-split.has-selection .grp-drawer-backdrop { animation: grp-backdrop-in .2s ease; background: rgba(0,0,0,.55); border: 0; display: block; inset: 0; position: fixed; z-index: 70; }
+.grp-split.has-selection .grp-pane-detail { animation: grp-drawer-in .24s cubic-bezier(.2,.8,.2,1); background: var(--app-bg, #0a0a0b); border-left: 1px solid var(--app-border); bottom: 0; box-shadow: -12px 0 32px rgba(0,0,0,.45); height: 100dvh; max-width: 760px; overflow-y: auto; position: fixed; right: 0; top: 0; width: 92vw; z-index: 71; }
+@keyframes grp-drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes grp-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 .grp-rt-head { border-bottom: 1px solid var(--app-border); padding-bottom: 16px; }
 .grp-rt-title { font-size: 18px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 .grp-rt-line { align-items: center; color: var(--app-subtle); display: flex; flex-wrap: wrap; font-size: 12px; gap: 6px; margin-top: 6px; }
@@ -441,17 +509,17 @@ const css = `
 }
 @media (max-width: 900px) {
   .grp-split { flex-direction: column; }
-  .grp-pane-list { border-right: 0; flex: 1 1 auto; }
-  .grp-split:not(.has-selection) .grp-pane-detail { display: none; }
-  .grp-split.has-selection .grp-pane-list { display: none; }
-  .grp-pane-detail { overflow: visible; padding: 16px; }
-  .grp-pane-back { align-items: center; background: none; border: 0; color: var(--app-subtle); cursor: pointer; display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; padding: 0; }
-  /* Phones and tablets: a page title like "All Agents", "Orders" and
-     "Conversations", without the small icon and divider. */
-  .grp-pane-head { border-bottom: 0; min-height: 0; padding-bottom: 0; }
-  .grp-pane-head > svg { display: none; }
-  .grp-pane-title { font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
-  .grp-pane-hint { font-size: 13px; margin-top: 4px; }
+  .grp-pane-list { overflow: visible; padding: 18px 16px; }
+  .grp-pane-item { gap: 12px; }
+  .grp-cell-icon { width: 64px; }
+  .grp-pane-detail { padding: 16px; }
+  .grp-split.has-selection .grp-pane-detail { width: min(calc(100vw - 48px), 560px); }
+}
+@media (max-width: 640px) {
+  .grp-pane-item { gap: 10px; min-height: 54px; padding-right: 10px; }
+  .grp-cell-icon { border-radius: 0 14px 0 0; width: 50px; }
+  .grp-row-manage { display: none; }
+  .grp-row-chip { height: 26px; padding: 0 9px; }
 }
 /* Tablets and phones: the sidebar becomes a drawer behind a top bar, and the
    page scrolls as a whole. */

@@ -9,6 +9,8 @@ import ConversationPager, {
   useDebouncedValue,
 } from "@/components/conversations/ConversationPager";
 import { useCachedState, writeCachedEntry } from "@/lib/pageCache";
+import { ConversationThreadView } from "@/components/conversations/ConversationThreadPage";
+import { markConversationDone } from "@/components/conversations/markDone";
 import { startRefreshing } from "@/lib/polling";
 import {
   AiReplySwitch,
@@ -57,9 +59,12 @@ const emptyMeta: ListMeta = { key: "", total: 0, totalPages: 1 };
 export default function ChatConversationsWorkspace({
   agentId,
   agents,
+  title,
 }: {
   agentId?: string;
   agents?: ConversationAgentOption[];
+  // Shown at the start of the toolbar, on the same line as search and filters.
+  title?: string;
 }) {
   const { getToken } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -166,6 +171,21 @@ export default function ChatConversationsWorkspace({
   // Handing the row to the thread's cache entry puts the contact's name and the
   // AI switch on the next page from its first frame. It keeps any messages an
   // earlier visit saved, since the row carries none.
+  // The thread open in the drawer (agent page only).
+  const [openId, setOpenId] = useState("");
+  const closeDrawer = useCallback(() => {
+    setOpenId("");
+    setReloadKey((key) => key + 1);
+  }, []);
+  useEffect(() => {
+    if (!openId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector(".cv-modal-overlay")) closeDrawer();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closeDrawer, openId]);
+
   const rememberOpenedRow = useCallback(
     (conversation: ApiChatConversation, list: HTMLElement | null) => {
       if (list) listScrollTops.set(listKey, list.scrollTop);
@@ -225,6 +245,7 @@ export default function ChatConversationsWorkspace({
       <style dangerouslySetInnerHTML={{ __html: conversationPartsCSS + workspaceCSS }} />
 
       <div className="cv-toolbar">
+        {title ? <h3 className="cv-toolbar-title">{title}</h3> : null}
         <label className="cv-search">
           <SearchIcon />
           <input
@@ -233,7 +254,7 @@ export default function ChatConversationsWorkspace({
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Search contacts..."
+            placeholder="Search…"
             value={search}
           />
         </label>
@@ -330,9 +351,14 @@ export default function ChatConversationsWorkspace({
                           ? `/dashboard/conversations/${conversation.id}?agent=${encodeURIComponent(agentId)}`
                           : `/dashboard/conversations/${conversation.id}`
                       }
-                      onClick={(event) =>
-                        rememberOpenedRow(conversation, event.currentTarget.closest<HTMLElement>(".cv-list"))
-                      }
+                      onClick={(event) => {
+                        rememberOpenedRow(conversation, event.currentTarget.closest<HTMLElement>(".cv-list"));
+                        // On an agent's page a plain click opens the drawer; a
+                        // new-tab click still opens the thread's own page.
+                        if (!agentId || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                        event.preventDefault();
+                        setOpenId(conversation.id);
+                      }}
                       prefetch={false}
                     >
                       {title}
@@ -340,7 +366,25 @@ export default function ChatConversationsWorkspace({
                     <span className="cv-row-phone notranslate">{conversationPhone(conversation)}</span>
                   </span>
                   <span className="cv-row-meta">
-                    {conversation.needs_attention ? <span className="cv-human-chip">Human needed</span> : null}
+                    {conversation.needs_attention ? (
+                      // A click marks the thread done: the red flag clears.
+                      <button
+                        aria-label="Human needed. Mark as done"
+                        className="cv-human-chip is-action"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          markConversationDone(conversation.id, getToken).catch((markError) =>
+                            setError(markError instanceof Error ? markError.message : "Could not mark this conversation as done")
+                          );
+                        }}
+                        title="Mark as done"
+                        type="button"
+                      >
+                        <span className="cv-tag-idle">Human needed</span>
+                        <span className="cv-tag-hover">✓ Mark done</span>
+                      </button>
+                    ) : null}
                     <span className="cv-row-count">{conversation.message_count} messages</span>
                     {/* Only the account-wide inbox needs to say who answered:
                         inside one agent's tab, every thread is that agent's. */}
@@ -376,6 +420,23 @@ export default function ChatConversationsWorkspace({
         total={listMeta.total}
         totalPages={listMeta.totalPages}
       />
+
+      {/* On an agent's page a thread opens in a drawer over the list, so the
+          agent stays where it was; the dimmed list or the back arrow closes it. */}
+      {openId ? (
+        <>
+          <button aria-label="Close conversation" className="cv-drawer-backdrop" onClick={closeDrawer} type="button" />
+          <aside aria-label="Conversation" className="cv-drawer">
+            <ConversationThreadView
+              backHref={agentId ? `/dashboard/chat/${encodeURIComponent(agentId)}` : "/dashboard/conversations"}
+              conversationId={openId}
+              fromAgent
+              key={openId}
+              onClose={closeDrawer}
+            />
+          </aside>
+        </>
+      ) : null}
     </section>
   );
 }
@@ -417,9 +478,20 @@ const workspaceCSS = `
 .cv-workspace *{box-sizing:border-box}
 
 .cv-toolbar{align-items:center;display:flex;flex:0 0 auto;flex-wrap:wrap;gap:10px;justify-content:space-between}
-.cv-toolbar-right{align-items:center;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.cv-toolbar-right{align-items:center;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-left:auto}
+.cv-drawer-backdrop{animation:cv-drawer-fade .2s ease;background:rgba(0,0,0,.55);border:0;cursor:default;inset:0;position:fixed;z-index:70}
+.cv-drawer{animation:cv-drawer-in .24s cubic-bezier(.2,.8,.2,1);background:var(--app-bg,#0a0a0b);border-left:1px solid var(--app-line);bottom:0;box-shadow:-12px 0 32px rgba(0,0,0,.45);display:flex;flex-direction:column;height:100dvh;max-width:640px;position:fixed;right:0;top:0;width:92vw;z-index:71}
+.cv-drawer>.cv-thread{flex:1 1 auto;min-height:0}
+@keyframes cv-drawer-in{from{transform:translateX(100%)}to{transform:none}}
+@keyframes cv-drawer-fade{from{opacity:0}to{opacity:1}}
+@media(max-width:760px){.cv-drawer{max-width:none;width:100vw}}
+@media(prefers-reduced-motion:reduce){.cv-drawer,.cv-drawer-backdrop{animation:none}}
+.cv-toolbar-title{color:var(--app-text-strong);flex:0 0 auto;font-size:14px;font-weight:700;margin:0 6px 0 0;white-space:nowrap}
 .cv-search{align-items:center;background:var(--app-elevated);border:1px solid var(--app-line);border-radius:10px;color:var(--app-muted);display:flex;flex:1 1 200px;gap:8px;height:36px;max-width:320px;padding:0 11px}
 .cv-search:focus-within{border-color:var(--app-primary);box-shadow:0 0 0 3px var(--app-primary-soft)}
+/* Small until clicked, then it widens; it stays wide while it holds a search. */
+.cv-search{cursor:text;flex:0 1 170px;transition:flex-basis .22s ease,max-width .22s ease,border-color .16s ease}
+.cv-search:focus-within,.cv-search:has(input:not(:placeholder-shown)){flex:1 1 320px;max-width:420px}
 .cv-search input{background:transparent;border:0;color:var(--app-text);font:inherit;font-size:12.5px;min-width:0;outline:none;width:100%}
 .cv-search input::placeholder{color:var(--app-subtle)}
 .cv-filter{background:var(--app-panel-hover);border:1px solid var(--app-line);border-radius:10px;color:var(--app-text-soft);font:inherit;font-size:12px;height:36px;max-width:180px;outline:none;padding:0 10px}
@@ -430,14 +502,16 @@ const workspaceCSS = `
 .cv-icon-button:hover{background:var(--app-line-soft);color:var(--app-text-strong)}
 .cv-icon-button:disabled{cursor:not-allowed;opacity:.4}
 
-.cv-list{display:flex;flex:1 1 auto;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding-right:3px}
+.cv-list{display:flex;flex:1 1 auto;flex-direction:column;gap:6px;min-height:0;overflow-y:auto;padding-right:3px}
 .cv-list.is-stale{opacity:.55;transition:opacity .16s ease}
 .cv-list-empty{color:var(--app-muted);font-size:12px;padding:16px 6px;text-align:center}
-.cv-row{align-items:center;background:var(--app-elevated);border:1px solid var(--app-line);border-radius:14px;cursor:pointer;display:grid;flex:0 0 auto;gap:16px;grid-template-areas:"avatar identity meta time ai status chevron";grid-template-columns:36px minmax(180px,1.2fr) minmax(160px,.9fr) auto auto auto 18px;padding:13px 16px;position:relative;text-align:left;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease;width:100%}
+.cv-row{align-items:center;background:var(--app-elevated);border:1px solid var(--app-line);border-radius:12px;cursor:pointer;display:grid;flex:0 0 auto;gap:14px;grid-template-areas:"avatar identity meta time ai status chevron";grid-template-columns:30px minmax(180px,1.2fr) minmax(160px,.9fr) auto auto auto 16px;padding:7px 14px;position:relative;text-align:left;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease;width:100%}
 .cv-row:hover{background:var(--app-panel-hover);border-color:var(--app-primary-ring);box-shadow:0 6px 18px var(--app-shadow-soft)}
 .cv-row:has(.cv-row-link:focus-visible){border-color:var(--app-primary);box-shadow:0 0 0 3px var(--app-primary-soft)}
 .cv-row>.cv-avatar{grid-area:avatar}
-.cv-row-identity{display:grid;gap:3px;grid-area:identity;min-width:0}
+.cv-row .cv-avatar{font-size:11.5px;height:30px;width:30px}
+.cv-row-name{font-size:13px}
+.cv-row-identity{display:grid;gap:1px;grid-area:identity;min-width:0}
 .cv-row-name{color:var(--app-text-strong);font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Stretches the link over the row: the row is the positioned ancestor. */
 .cv-row-link{outline:none;text-decoration:none}
@@ -458,28 +532,44 @@ const workspaceCSS = `
 .cv-row.is-human-needed{background:var(--app-rose-soft);border-color:var(--app-rose-border-strong)}
 .cv-row.is-human-needed:hover{border-color:var(--app-rose)}
 .cv-human-chip{background:var(--app-rose);border-radius:999px;color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.3px;padding:3px 8px;text-transform:uppercase;white-space:nowrap}
+.cv-human-chip.is-action{border:0;cursor:pointer;font-family:inherit;position:relative;transition:background .14s ease;z-index:1}
+.cv-human-chip.is-action .cv-tag-hover{display:none}
+.cv-human-chip.is-action:hover,.cv-human-chip.is-action:focus-visible{background:var(--app-green,#16a34a);outline:none}
+.cv-human-chip.is-action:hover .cv-tag-idle,.cv-human-chip.is-action:focus-visible .cv-tag-idle{display:none}
+.cv-human-chip.is-action:hover .cv-tag-hover,.cv-human-chip.is-action:focus-visible .cv-tag-hover{display:inline}
 
 /* Tablet: the list gives up its comfort. */
 @media(max-width:1100px){
-  .cv-row{grid-template-areas:"avatar identity meta ai status chevron";grid-template-columns:36px minmax(180px,1fr) minmax(140px,.8fr) auto auto 18px}
+  .cv-row{grid-template-areas:"avatar identity meta ai status chevron";grid-template-columns:30px minmax(180px,1fr) minmax(140px,.8fr) auto auto 16px}
   .cv-row-time{display:none}
 }
 /* The same again by the list's own width, which is what counts inside the agent
    editor's narrow card on a wide screen. */
 @container (max-width:800px){
-  .cv-row{grid-template-areas:"avatar identity meta ai status chevron";grid-template-columns:36px minmax(180px,1fr) minmax(140px,.8fr) auto auto 18px}
+  .cv-row{grid-template-areas:"avatar identity meta ai status chevron";grid-template-columns:30px minmax(180px,1fr) minmax(140px,.8fr) auto auto 16px}
   .cv-row-time{display:none}
 }
 
 @media(max-width:760px){
-  .cv-toolbar{align-items:stretch;flex-direction:column}
-  /* In the stacked toolbar the desktop 200px flex-basis would become height. */
-  .cv-search{flex:0 0 auto;max-width:none}
-  .cv-toolbar-right{flex-wrap:nowrap;justify-content:space-between}
+  /* One line: search takes the room left, the filters and refresh keep theirs. */
+  .cv-toolbar{flex-wrap:nowrap;gap:8px}
+  .cv-toolbar{justify-content:flex-end}
+  .cv-toolbar-title{font-size:13.5px;margin-right:2px}
+  .cv-search{flex:0 1 128px;max-width:none;min-width:0}
+  .cv-search:focus-within,.cv-search:has(input:not(:placeholder-shown)){flex:1 1 auto;max-width:none}
+  .cv-toolbar-right{flex:0 0 auto;flex-wrap:nowrap;gap:6px}
   .cv-icon-button{flex:0 0 auto}
-  .cv-filter{flex:1 1 120px;max-width:none;min-width:0}
+  .cv-filter{flex:0 0 auto;max-width:118px;min-width:0;padding:0 6px}
   .cv-count{display:none}
-  .cv-row{gap:10px;grid-template-areas:"avatar identity ai status chevron" "avatar meta meta meta meta";grid-template-columns:36px minmax(0,1fr) auto auto 18px;padding:12px}
+  /* Compact rows: one line each, name and number on the left, AI switch and
+     status on the right; the message count is left to the thread itself. */
+  .cv-list{gap:6px}
+  .cv-row{border-radius:12px;gap:8px;grid-template-areas:"avatar identity ai status chevron";grid-template-columns:30px minmax(0,1fr) auto auto 14px;min-height:0;padding:7px 10px}
+  .cv-row-meta{display:none}
+  .cv-row .cv-avatar{font-size:11.5px;height:30px;width:30px}
+  .cv-row-identity{gap:1px}
+  .cv-row-name{font-size:13px}
+  .cv-row-phone{font-size:10.5px}
   /* 16px stops iOS Safari zooming the page when a field is focused. */
   .cv-search input,.cv-filter{font-size:16px}
   .cv-search,.cv-filter{height:40px}
@@ -487,7 +577,10 @@ const workspaceCSS = `
 }
 
 @media(max-width:420px){
-  .cv-row{gap:6px 10px;grid-template-areas:"avatar identity ai" "avatar meta status";grid-template-columns:32px minmax(0,1fr) auto;padding:11px}
+  /* Narrow phones: the tab above already says Conversation; the room goes to search. */
+  .cv-toolbar-title{display:none}
+  .cv-row{gap:8px;grid-template-areas:"avatar identity ai status";grid-template-columns:28px minmax(0,1fr) auto auto;padding:7px 9px}
+  .cv-row .cv-avatar{height:28px;width:28px}
   .cv-row-ai .cv-ai-label{display:none}
   .cv-row-chevron{display:none}
   .cv-row-agent{max-width:18ch}

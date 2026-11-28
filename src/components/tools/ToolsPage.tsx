@@ -12,6 +12,7 @@ import {
 } from "@/components/nav/workspaceMode";
 import { DashboardSidebar } from "@/components/nav/DashboardSidebar";
 import { toolsCss } from "@/components/tools/toolsCss";
+import ConversationPager, { LIST_PAGE_SIZE, pageOf } from "@/components/conversations/ConversationPager";
 import { useCachedState } from "@/lib/pageCache";
 import {
   createTool as apiCreateTool,
@@ -628,6 +629,16 @@ export default function ToolsPage({ toolId }: { toolId?: string } = {}) {
   useEffect(() => {
     if (oldOrdersLink) router.replace("/dashboard/orders");
   }, [oldOrdersLink, router]);
+  // "+ Create tool" on an agent links here with ?new=1: open the create dialog
+  // once, then drop the flag so a reload doesn't reopen it.
+  const wantsNew = searchParams.get("new") === "1";
+  useEffect(() => {
+    if (!wantsNew) return;
+    router.replace(dashboardHref("/tools", mode));
+    openCreate();
+    // openCreate only resets the draft and opens the dialog.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew]);
   const [tools, setTools, hasCachedTools] = useCachedState<Tool[]>(`tools-page:tools:${mode}`, []);
   const [isLoading, setIsLoading] = useState(true);
   // Tools cached from an earlier visit stay on screen while they refetch.
@@ -639,6 +650,7 @@ export default function ToolsPage({ toolId }: { toolId?: string } = {}) {
   const openTool = (id: string) => router.push(`${dashboardHref("/tools", mode)}/${encodeURIComponent(id)}`);
   const backToList = () => router.push(dashboardHref("/tools", mode));
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [listPage, setListPage] = useState(1);
   const [draftName, setDraftName] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
   const [draftType, setDraftType] = useState<ToolType>("api_request");
@@ -702,10 +714,10 @@ export default function ToolsPage({ toolId }: { toolId?: string } = {}) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isCreateOpen, pendingDelete]);
 
-  // Retell-style master-detail: the bare route opens the first tool, a URL id
-  // opens that one (null when it no longer exists).
+  // The bare route shows the list only; a URL id opens that tool in a drawer
+  // over it (null when it no longer exists).
   const selected = useMemo(
-    () => (selectedId ? tools.find((tool) => tool.id === selectedId) ?? null : tools[0] ?? null),
+    () => (selectedId ? tools.find((tool) => tool.id === selectedId) ?? null : null),
     [tools, selectedId]
   );
 
@@ -817,29 +829,38 @@ export default function ToolsPage({ toolId }: { toolId?: string } = {}) {
       <main className="tools-main">
         <div className={`tools-split${toolId ? " has-selection" : ""}`}>
           <aside aria-label="Tools" className="tools-pane-list">
-            <div className="tools-pane-head">
-              <Icon name="wrench" size={17} sw={1.8} />
-              <h1 className="tools-pane-title">Tools</h1>
-              <button
-                aria-label="Create Tool"
-                className="tools-pane-add"
-                onClick={openCreate}
-                title="Create Tool"
-                type="button"
-              >
-                <Icon name="plus" size={16} sw={2.4} />
+            <header className="tools-page-head">
+              <div className="tools-page-heading">
+                <h1 className="tools-pane-title">Tools</h1>
+                <p className="tools-page-sub">
+                  {tools.length > 0
+                    ? `${tools.length} ${tools.length === 1 ? "tool" : "tools"} your agents can use`
+                    : "Actions your agents can take during a conversation"}
+                </p>
+              </div>
+              <button className="tools-page-new" onClick={openCreate} type="button">
+                <Icon name="plus" size={15} sw={2.4} />
+                <span className="head-label-full">New tool</span>
+                <span className="head-label-short">New</span>
               </button>
-            </div>
+            </header>
             <nav className="tools-pane-items">
               {showSkeleton ? (
                 <PaneListSkeleton rows={4} variant="icon" />
               ) : loadError && tools.length === 0 ? (
                 <p className="tools-pane-note">{loadError}</p>
               ) : tools.length === 0 ? (
-                <p className="tools-pane-note">No tools yet.</p>
+                <div className="tools-list-blank">
+                  <span className="tools-list-blank-icon">
+                    <Icon name="wrench" size={22} sw={1.8} />
+                  </span>
+                  <strong>No tools yet</strong>
+                  <span>Tools let your agents take actions — transfer, hang up, hit APIs, and more.</span>
+                </div>
               ) : (
-                tools.map((tool) => {
+                pageOf(tools, listPage).items.map((tool) => {
                   const isActive = selected?.id === tool.id;
+                  const meta = toolMeta(tool.type);
                   return (
                     <Link
                       aria-current={isActive ? "page" : undefined}
@@ -847,15 +868,51 @@ export default function ToolsPage({ toolId }: { toolId?: string } = {}) {
                       href={`${dashboardHref("/tools", mode)}/${encodeURIComponent(tool.id)}`}
                       key={tool.id}
                     >
-                      <Icon name={toolMeta(tool.type).icon} size={16} sw={1.8} />
-                      <span className="tools-pane-item-name">{tool.name}</span>
-                      {tool.isSystem ? <span className="tools-pane-item-tag">Default</span> : null}
+                      <span className="tools-cell-icon">
+                        <Icon name={meta.icon} size={20} sw={1.8} />
+                      </span>
+                      <span className="tools-cell-body">
+                        <span className="tools-pane-item-name">{tool.name}</span>
+                        <span className="tools-pane-item-sub">
+                          {meta.label}
+                          {tool.isSystem ? " · Built in" : ""}
+                        </span>
+                      </span>
+                      <span className="tools-row-actions">
+                        {tool.isSystem ? <span className="tools-row-chip">Default</span> : null}
+                        <span className="tools-row-manage">
+                          Manage
+                          <Icon name="chevron" size={14} sw={2} />
+                        </span>
+                      </span>
                     </Link>
                   );
                 })
               )}
             </nav>
+            {!showSkeleton && tools.length > 0 ? (
+              <div className="tools-list-foot">
+                <ConversationPager
+                  label="Tool pages"
+                  noun={["tool", "tools"]}
+                  onPage={setListPage}
+                  page={pageOf(tools, listPage).page}
+                  pageSize={LIST_PAGE_SIZE}
+                  total={tools.length}
+                  totalPages={pageOf(tools, listPage).totalPages}
+                />
+              </div>
+            ) : null}
           </aside>
+
+          {toolId ? (
+            <Link
+              aria-label="Close tool"
+              className="tools-drawer-backdrop"
+              href={dashboardHref("/tools", mode)}
+              scroll={false}
+            />
+          ) : null}
 
           <section className="tools-pane-detail">
             {selected?.isSystem ? (
@@ -888,26 +945,6 @@ export default function ToolsPage({ toolId }: { toolId?: string } = {}) {
                   </span>
                 </div>
               </div>
-            ) : !showSkeleton && !loadError && tools.length === 0 ? (
-              <section className="tools-empty">
-                <span className="tools-empty-icon">
-                  <Icon name="wrench" size={32} sw={1.6} />
-                </span>
-                <h2 className="tools-empty-title">No tools yet</h2>
-                <p className="tools-empty-copy">
-                  Tools let your agents take actions during calls — transfer, hang up, hit APIs,
-                  and more.
-                </p>
-                <button
-                  className="tools-dark-btn"
-                  onClick={openCreate}
-                  style={{ marginTop: 18 }}
-                  type="button"
-                >
-                  <Icon name="plus" size={16} sw={2.4} />
-                  Create Tool
-                </button>
-              </section>
             ) : null}
           </section>
         </div>

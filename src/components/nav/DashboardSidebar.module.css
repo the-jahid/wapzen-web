@@ -76,7 +76,7 @@
 .workspaceOption span { overflow: hidden; text-overflow: ellipsis; }
 .workspaceOption:hover { background: var(--app-hover); color: var(--app-text); }
 .workspaceOptionActive,
-.workspaceOptionActive:hover { background: var(--app-primary); color: var(--app-on-accent, #fff); }
+.workspaceOptionActive:hover { background: var(--app-hover-3, var(--app-hover-2)); box-shadow: inset 0 0 0 1px var(--app-border-strong); color: var(--app-text); }
 
 /* ---------- Navigation ---------- */
 .nav { display: flex; flex-direction: column; gap: 14px; }
@@ -102,7 +102,7 @@
 .navItem[data-active] { background: var(--app-hover-3); color: var(--app-text-strong); font-weight: 600; }
 .navIcon { position: relative; display: flex; flex-shrink: 0; justify-content: center; width: 16px; }
 .navLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.badge { margin-left: auto; padding: 1px 7px; border-radius: 20px; background: var(--app-primary); color: var(--app-on-accent); font-size: 10.5px; font-weight: 700; }
+.badge { margin-left: auto; padding: 1px 7px; border-radius: 20px; background: var(--app-hover-2); color: var(--app-text-soft); font-size: 10.5px; font-weight: 700; }
 
 .menuButton { position: relative; }
 .menuDot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--app-primary); box-shadow: 0 0 0 2px var(--app-bg); }
@@ -223,14 +223,18 @@ button.supportCard { cursor: pointer; font: inherit; text-align: left; }
 }
 .backdrop[data-open] { opacity: 1; pointer-events: auto; }
 
+/* The phone menu floats as a rounded panel with a gap on the top, left and
+   bottom, like every dashboard drawer. Closed, it slides fully off screen. */
 .drawer {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: 10px auto 10px 10px;
   z-index: 60;
   width: var(--rail-open);
-  max-width: 88vw;
-  border-right: 1px solid var(--app-border);
-  transform: translateX(-100%);
+  max-width: calc(88vw - 10px);
+  overflow: hidden;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 16px;
+  transform: translateX(calc(-100% - 24px));
   transition: transform 320ms var(--ease);
 }
 .drawer[data-open] { transform: none; box-shadow: 24px 0 60px -30px rgba(0, 0, 0, 0.5); }

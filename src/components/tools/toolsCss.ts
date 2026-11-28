@@ -548,23 +548,58 @@ export const toolsCss = `
 .tools-toast-error { background: var(--app-toast-error-bg); border: 1px solid var(--app-rose-border-strong); color: var(--app-rose-text); }
 /* The mobile top bar and drawer backdrop only exist below the tablet breakpoint. */
 /* Retell-style master-detail: a list pane of tools beside the open one. */
+/* Like the knowledge base: the tools as a full-width list of rounded card rows
+   with no container behind them; an opened tool slides in as a right drawer. */
 .tools-split { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
-.tools-pane-list { border-right: 1px solid var(--app-border); display: flex; flex: 0 0 290px; flex-direction: column; min-height: 0; min-width: 0; padding: 16px; }
-.tools-pane-head { align-items: center; border-bottom: 1px solid var(--app-border); color: var(--app-text); display: flex; gap: 10px; padding: 0 2px 14px; }
-.tools-pane-title { flex: 1; font-size: 14.5px; font-weight: 600; margin: 0; }
-.tools-pane-add { align-items: center; background: var(--app-text-strong, var(--app-text)); border: 0; border-radius: 8px; color: var(--app-bg); cursor: pointer; display: inline-flex; height: 32px; justify-content: center; transition: opacity .16s ease; width: 32px; }
-.tools-pane-add:hover { opacity: .85; }
-.tools-pane-items { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; padding-top: 12px; }
-.tools-pane-item { align-items: center; border-radius: 8px; color: var(--app-muted); display: flex; font-size: 14px; gap: 10px; min-height: 36px; padding: 0 10px; text-decoration: none; transition: background .16s ease, color .16s ease; }
-.tools-pane-item > svg { color: var(--app-text); flex-shrink: 0; }
-.tools-pane-item:hover { background: var(--app-hover); color: var(--app-text); }
-.tools-pane-item.is-active { background: var(--app-hover-2); color: var(--app-text); }
-.tools-pane-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tools-pane-item-tag { color: var(--app-subtle); flex-shrink: 0; font-size: 11px; }
+/* The sidebar frames every page's <main> on desktop; Tools and Orders drop
+   that border (their rows are cards on their own). */
+@media (min-width: 901px) {
+  .tools-shell > main.tools-main.tools-main { border-color: transparent; }
+}
+.tools-pane-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 18px; min-height: 0; min-width: 0; overflow-y: auto; padding: 28px 32px 24px; }
+.tools-page-head { align-items: flex-end; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+.tools-page-heading { min-width: 0; }
+.tools-pane-title { color: var(--app-text); font-size: 22px; font-weight: 650; letter-spacing: -.3px; margin: 0; }
+.tools-page-sub { color: var(--app-subtle); font-size: 13px; margin: 4px 0 0; }
+.tools-page-new { align-items: center; background: var(--app-primary); border: 0; border-radius: 10px; color: var(--app-on-accent, #fff); cursor: pointer; display: inline-flex; font: inherit; font-size: 13px; font-weight: 600; gap: 7px; height: 38px; padding: 0 14px; transition: opacity .16s ease; }
+.tools-page-new:hover { opacity: .88; }
+.tools-pane-items { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; }
+.tools-pane-item { align-items: center; background: var(--app-surface); border: 1px solid var(--app-border-strong); border-radius: 14px; color: var(--app-text); display: flex; flex: 0 0 auto; gap: 14px; min-height: 56px; overflow: hidden; padding: 7px 12px 7px 0; text-decoration: none; transition: background .14s ease, border-color .14s ease; }
+.tools-pane-item:hover { background: var(--app-hover); }
+.tools-pane-item.is-active { background: var(--app-hover-2); border-color: var(--app-primary-ring, var(--app-border-strong)); }
+.tools-pane-item:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 2px; }
+.tools-cell-icon { align-items: center; align-self: stretch; background: var(--app-hover-2); border-radius: 0 16px 0 0; color: var(--app-muted); display: inline-flex; flex: 0 0 auto; justify-content: center; margin: 2px 0 -7px; width: 80px; }
+.tools-cell-body { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
+.tools-pane-item-name { font-size: 14px; font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools-pane-item-sub { color: var(--app-subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools-row-actions { align-items: center; display: flex; flex: 0 0 auto; gap: 8px; }
+.tools-row-chip { align-items: center; background: var(--app-hover-2); border-radius: 9px; color: var(--app-text); display: inline-flex; font-size: 12px; font-weight: 600; height: 28px; padding: 0 10px; white-space: nowrap; }
+.tools-row-manage { align-items: center; border: 1px solid var(--app-border-strong); border-radius: 9px; color: var(--app-text); display: inline-flex; font-size: 12px; font-weight: 600; gap: 5px; height: 30px; padding: 0 10px 0 12px; transition: background .14s ease; white-space: nowrap; }
+.tools-pane-item:hover .tools-row-manage { background: var(--app-hover-2); }
 .tools-pane-note { color: var(--app-subtle); font-size: 13px; margin: 0; padding: 6px 4px; }
+.tools-list-foot { flex: 0 0 auto; margin-top: auto; }
+/* Phones and tablets (Tools and Orders): the page fits between the top bar
+   (58px) and the tab bar (62px); the title, filters and page numbers stay put
+   and only the cards scroll. */
+@media (max-width: 900px) {
+  .tools-shell:has(.tools-pane-list) > main.tools-main { display: flex !important; flex-direction: column; height: calc(100dvh - 120px - env(safe-area-inset-bottom)) !important; min-height: 0 !important; overflow: hidden !important; }
+  .tools-split { flex: 1 1 auto; min-height: 0 !important; overflow: hidden; }
+  .tools-pane-list { flex: 1 1 auto; min-height: 0 !important; overflow: hidden !important; padding-bottom: 8px !important; }
+  .tools-pane-items { -webkit-overflow-scrolling: touch; flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: 4px; }
+  .tools-list-foot { margin-top: 0; }
+  .tools-list-foot .cpg { padding: 10px 0 2px; }
+}
+.tools-list-blank { align-items: center; border: 1px dashed var(--app-border-strong); border-radius: 18px; color: var(--app-subtle); display: flex; flex-direction: column; font-size: 13px; gap: 6px; justify-content: center; padding: 56px 20px; text-align: center; }
+.tools-list-blank strong { color: var(--app-text); font-size: 15px; font-weight: 600; }
+.tools-list-blank-icon { align-items: center; background: var(--app-hover-2); border-radius: 14px; color: var(--app-muted); display: inline-flex; height: 48px; justify-content: center; margin-bottom: 6px; width: 48px; }
 .tools-pane-detail { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; padding: 24px 24px 32px; }
 .tools-pane-detail .tools-detail { gap: 20px; margin: 0; max-width: none; }
-.tools-pane-detail .tools-back { display: none; }
+.tools-split:not(.has-selection) .tools-pane-detail { display: none; }
+.tools-drawer-backdrop { display: none; }
+.tools-split.has-selection .tools-drawer-backdrop { animation: tools-backdrop-in .2s ease; background: rgba(0,0,0,.55); display: block; inset: 0; position: fixed; z-index: 70; }
+.tools-split.has-selection .tools-pane-detail { animation: tools-drawer-in .24s cubic-bezier(.2,.8,.2,1); background: var(--app-bg, #0a0a0b); border-left: 1px solid var(--app-border); bottom: 0; box-shadow: -12px 0 32px rgba(0,0,0,.45); height: 100dvh; max-width: 760px; overflow-y: auto; position: fixed; right: 0; top: 0; width: 92vw; z-index: 71; }
+@keyframes tools-drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes tools-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 .tools-rt-head { align-items: flex-start; border-bottom: 1px solid var(--app-border); display: flex; gap: 16px; justify-content: space-between; padding-bottom: 16px; }
 .tools-rt-title { font-family: var(--font-geist-mono), monospace; font-size: 18px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 .tools-rt-line { align-items: center; color: var(--app-subtle); display: flex; flex-wrap: wrap; font-size: 12px; gap: 6px; margin-top: 6px; }
@@ -581,15 +616,17 @@ export const toolsCss = `
 .tools-outline-icon:hover { background: var(--app-rose-soft); border-color: var(--app-rose-border); color: var(--app-rose-text); }
 @media (max-width: 900px) {
   .tools-split { flex-direction: column; }
-  .tools-pane-list { border-right: 0; flex: 1 1 auto; min-height: auto; }
-  /* The page scrolls as a whole here, so the list grows with its content
-     instead of shrinking into its own scroll box (which clipped the empty
-     state mid-line with a second scrollbar). */
-  .tools-pane-items { flex: 0 0 auto; min-height: auto; overflow: visible; }
-  .tools-split:not(.has-selection) .tools-pane-detail { display: none; }
-  .tools-split.has-selection .tools-pane-list { display: none; }
-  .tools-pane-detail { overflow: visible; padding: 16px; }
-  .tools-pane-detail .tools-back { display: inline-flex; }
+  .tools-pane-list { min-height: auto; overflow: visible; padding: 18px 16px; }
+  .tools-pane-item { gap: 12px; }
+  .tools-cell-icon { width: 64px; }
+  .tools-pane-detail { padding: 16px; }
+  .tools-split.has-selection .tools-pane-detail { width: min(calc(100vw - 48px), 560px); }
+}
+@media (max-width: 640px) {
+  .tools-pane-item { gap: 10px; min-height: 54px; }
+  .tools-cell-icon { border-radius: 0 14px 0 0; width: 50px; }
+  .tools-row-manage { display: none; }
+  .tools-row-chip { height: 26px; padding: 0 9px; }
 }
 @media (max-width: 640px) {
   .tools-rt-head { flex-direction: column; }

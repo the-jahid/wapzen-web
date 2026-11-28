@@ -970,6 +970,11 @@ const css = `
 /* Wide screens: a little more room around the capped content. */
 /* Retell-style master-detail: a list pane of bases beside the open one. */
 .kb-main { min-height: 100vh; }
+/* The sidebar frames every page's <main> on desktop; the knowledge base drops
+   that border (its rows are cards on their own). */
+@media (min-width: 901px) {
+  .kb-shell > main.kb-main.kb-main { border-color: transparent; }
+}
 .kb-split { display: flex; flex: 1; min-height: 100%; min-width: 0; }
 /* The knowledge bases as a table in a card, like Call History: a header row,
    one row per base, the pager in the footer. An opened base slides in over
@@ -981,31 +986,39 @@ const css = `
 .kb-page-sub { color: var(--subtle); font-size: 13px; margin: 4px 0 0; }
 .kb-page-new { align-items: center; background: var(--app-primary); border: 0; border-radius: 10px; color: var(--app-on-accent, #fff); cursor: pointer; display: inline-flex; font: inherit; font-size: 13px; font-weight: 600; gap: 7px; height: 38px; padding: 0 14px; transition: opacity .16s ease; }
 .kb-page-new:hover { opacity: .88; }
-.kb-table { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
-.kb-table-head, .kb-pane-item { display: grid; gap: 16px; grid-template-columns: minmax(200px, 2.2fr) minmax(110px, 1fr) minmax(70px, .6fr) minmax(70px, .6fr) minmax(100px, .9fr) 16px; }
-.kb-table-head { border-bottom: 1px solid var(--border-strong); color: var(--subtle); font-size: 11px; font-weight: 600; letter-spacing: .6px; padding: 11px 20px; text-transform: uppercase; }
-.kb-pane-items { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow-y: auto; }
+/* No container card (like the agent page): each base is its own rounded row
+   card — icon tile, name and facts, then status chip and Manage on the right. */
+.kb-table { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.kb-pane-items { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; min-height: 0; }
 .kb-pane-items.is-stale { opacity: .55; transition: opacity .16s ease; }
-.kb-pane-items .sk-rows { padding: 8px 10px; }
-.kb-pane-item { align-items: center; border-bottom: 1px solid var(--border-strong); color: var(--text); flex: 0 0 auto; min-height: 60px; padding: 10px 20px; text-decoration: none; transition: background .14s ease; }
-/* The last row keeps its line too, so a short list still reads as rows. */
+.kb-pane-item { align-items: center; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; color: var(--text); display: flex; flex: 0 0 auto; gap: 14px; min-height: 56px; overflow: hidden; padding: 7px 12px 7px 0; text-decoration: none; transition: background .14s ease, border-color .14s ease; }
 .kb-pane-item:hover { background: var(--app-hover); }
-.kb-pane-item.is-active { background: var(--app-hover-2); box-shadow: inset 3px 0 0 var(--app-primary); }
-.kb-pane-item:focus-visible { outline: 2px solid var(--app-primary); outline-offset: -2px; }
-.kb-cell-name { align-items: center; display: flex; gap: 12px; min-width: 0; }
-.kb-cell-icon { align-items: center; background: var(--app-green-soft, var(--app-hover-2)); border-radius: 10px; color: var(--app-green-text, var(--text)); display: inline-flex; flex: 0 0 auto; height: 34px; justify-content: center; width: 34px; }
-.kb-cell-body { display: grid; gap: 2px; min-width: 0; }
+.kb-pane-item.is-active { background: var(--app-hover-2); border-color: var(--app-primary-ring, var(--border-strong)); }
+.kb-pane-item:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 2px; }
+.kb-cell-icon { align-items: center; align-self: stretch; background: var(--app-hover-2); border-radius: 0 16px 0 0; color: var(--app-muted); display: inline-flex; flex: 0 0 auto; justify-content: center; margin: 2px 0 -7px; width: 80px; }
+.kb-cell-body { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
 .kb-pane-item-name { font-size: 14px; font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kb-pane-item-sub { color: var(--subtle); display: none; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kb-cell-status { font-size: 12.5px; font-weight: 600; min-width: 0; }
-.kb-cell-muted { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kb-col-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.kb-cell-chevron { color: var(--subtle); font-size: 18px; line-height: 1; text-align: right; }
-.kb-pane-item:hover .kb-cell-chevron { color: var(--text); }
-.kb-table-empty { align-items: center; color: var(--subtle); display: flex; flex: 1; flex-direction: column; font-size: 13px; gap: 6px; justify-content: center; padding: 56px 20px; text-align: center; }
+.kb-pane-item-sub { color: var(--subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-col-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+.kb-row-actions { align-items: center; display: flex; flex: 0 0 auto; gap: 8px; }
+.kb-row-chip { align-items: center; background: var(--app-hover-2); border-radius: 9px; display: inline-flex; font-size: 12px; font-weight: 600; height: 28px; padding: 0 10px; white-space: nowrap; }
+.kb-row-manage { align-items: center; border: 1px solid var(--border-strong); border-radius: 9px; color: var(--text); display: inline-flex; font-size: 12px; font-weight: 600; gap: 5px; height: 30px; padding: 0 10px 0 12px; transition: background .14s ease; white-space: nowrap; }
+.kb-pane-item:hover .kb-row-manage { background: var(--app-hover-2); }
+.kb-table-empty { align-items: center; border: 1px dashed var(--border-strong); border-radius: 18px; color: var(--subtle); display: flex; flex-direction: column; font-size: 13px; gap: 6px; justify-content: center; padding: 56px 20px; text-align: center; }
 .kb-table-empty strong { color: var(--text); font-size: 15px; font-weight: 600; }
 .kb-table-empty-icon { align-items: center; background: var(--app-hover-2); border-radius: 14px; color: var(--muted); display: inline-flex; height: 48px; justify-content: center; margin-bottom: 6px; width: 48px; }
-.kb-table-foot { border-top: 1px solid var(--border-strong); flex: 0 0 auto; padding: 4px 16px; }
+.kb-table-foot { flex: 0 0 auto; margin-top: auto; padding: 0; }
+/* Phones and tablets: the page fits between the top bar (58px) and the tab bar
+   (62px); the title and page numbers stay put and only the cards scroll. */
+@media (max-width: 900px) {
+  .kb-shell:has(.kb-pane-list) > main.kb-main { display: flex !important; flex-direction: column; height: calc(100dvh - 120px - env(safe-area-inset-bottom)) !important; min-height: 0 !important; overflow: hidden !important; }
+  .kb-split { flex: 1 1 auto; min-height: 0 !important; overflow: hidden; }
+  .kb-pane-list { flex: 1 1 auto; min-height: 0 !important; overflow: hidden !important; padding-bottom: 8px !important; }
+  .kb-table { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
+  .kb-pane-items { -webkit-overflow-scrolling: touch; flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: 4px; }
+  .kb-table-foot { margin-top: 0; }
+  .kb-table-foot .cpg { padding: 10px 0 2px; }
+}
 .kb-table-foot nav { border-top: 0 !important; }
 .kb-pane-note { color: var(--subtle); display: grid; font-size: 13px; gap: 10px; justify-items: start; margin: 0; padding: 16px 20px; }
 .kb-pane-note p { margin: 0; }
@@ -1017,18 +1030,17 @@ const css = `
 .kb-split.has-selection .kb-detail-top { align-items: center; display: grid; gap: 12px; grid-template-columns: auto minmax(0, 1fr) auto; }
 .kb-split.has-selection .kb-detail-back { align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); display: inline-flex; height: 38px; justify-content: center; text-decoration: none; width: 38px; }
 .kb-split.has-selection .kb-detail-back:hover { background: var(--app-hover); }
-@media (max-width: 1180px) {
-  .kb-table-head, .kb-pane-item { grid-template-columns: minmax(180px, 2fr) minmax(110px, 1fr) minmax(70px, .6fr) minmax(70px, .6fr) 16px; }
-  .kb-col-id { display: none; }
-}
 @media (max-width: 900px) {
   .kb-pane-list { padding: 18px 16px; }
-  .kb-table-head { display: none; }
-  .kb-table-head, .kb-pane-item { gap: 12px; grid-template-columns: minmax(0, 1fr) auto; }
-  .kb-pane-item { padding: 12px 14px; }
-  .kb-col-sources, .kb-col-chunks, .kb-col-id, .kb-cell-chevron { display: none; }
-  .kb-pane-item-sub { display: block; }
-  .kb-table-foot { padding: 4px 10px; }
+  .kb-pane-item { gap: 12px; }
+  .kb-cell-icon { width: 64px; }
+  .kb-col-id { display: none; }
+}
+@media (max-width: 640px) {
+  .kb-pane-item { gap: 10px; min-height: 54px; }
+  .kb-cell-icon { border-radius: 0 14px 0 0; width: 50px; }
+  .kb-row-manage { display: none; }
+  .kb-row-chip { height: 26px; padding: 0 9px; }
 }
 .kb-pane-detail { display: flex; flex: 1; flex-direction: column; gap: 32px; min-width: 0; padding: 24px 24px 32px; }
 .kb-pane-back { display: none; }
@@ -1249,7 +1261,7 @@ function sourceDetail(source: KnowledgeBaseSource) {
 }
 
 // Knowledge bases per server page in the list pane.
-const KB_PAGE_SIZE = 20;
+const KB_PAGE_SIZE = 10;
 
 export default function KnowledgeBasePage({ knowledgeBaseId }: { knowledgeBaseId?: string } = {}) {
   const router = useRouter();
@@ -1489,6 +1501,19 @@ export default function KnowledgeBasePage({ knowledgeBaseId }: { knowledgeBaseId
     setIsCreating(true);
   }
 
+  // "+ Add knowledge base" on an agent links here with ?new=1: open the create
+  // dialog once, then drop the flag so a reload doesn't reopen it.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("new") !== "1") return;
+    const timer = window.setTimeout(() => {
+      url.searchParams.delete("new");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      setIsCreating(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <div className="kb-shell app-accent-green">
       <style dangerouslySetInnerHTML={{ __html: css }} />
@@ -1508,19 +1533,12 @@ export default function KnowledgeBasePage({ knowledgeBaseId }: { knowledgeBaseId
               </div>
               <button className="kb-page-new" onClick={openCreate} type="button">
                 <Icon name="plus" size={15} sw={2.4} />
-                New knowledge base
+                <span className="head-label-full">New knowledge base</span>
+                <span className="head-label-short">New</span>
               </button>
             </header>
 
             <div className="kb-table">
-              <div aria-hidden="true" className="kb-table-head">
-                <span>Name</span>
-                <span>Status</span>
-                <span className="kb-col-sources">Sources</span>
-                <span className="kb-col-chunks">Chunks</span>
-                <span className="kb-col-id">ID</span>
-                <span />
-              </div>
               <nav className={`kb-pane-items${pageIsStale ? " is-stale" : ""}`} ref={listRef}>
                 {effectiveLoadState === "loading" ? (
                   <PaneListSkeleton rows={5} />
@@ -1558,25 +1576,25 @@ export default function KnowledgeBasePage({ knowledgeBaseId }: { knowledgeBaseId
                         href={`${dashboardHref("/knowledge-base", mode)}/${encodeURIComponent(base.knowledge_base_id)}`}
                         key={base.knowledge_base_id}
                       >
-                        <span className="kb-cell-name">
-                          <span className="kb-cell-icon">
-                            <Icon name="openBook" size={16} sw={1.8} />
-                          </span>
-                          <span className="kb-cell-body">
-                            <span className="kb-pane-item-name">{base.knowledge_base_name}</span>
-                            {/* Narrow screens drop the columns; their facts move here. */}
-                            <span className="kb-pane-item-sub">
-                              {sources} {sources === 1 ? "source" : "sources"} · {chunks} {chunks === 1 ? "chunk" : "chunks"}
-                            </span>
+                        <span className="kb-cell-icon">
+                          <Icon name="openBook" size={20} sw={1.8} />
+                        </span>
+                        <span className="kb-cell-body">
+                          <span className="kb-pane-item-name">{base.knowledge_base_name}</span>
+                          <span className="kb-pane-item-sub">
+                            {sources} {sources === 1 ? "source" : "sources"} · {chunks} {chunks === 1 ? "chunk" : "chunks"}
+                            <span className="kb-col-id notranslate"> · {shortId(base.knowledge_base_id)}</span>
                           </span>
                         </span>
-                        <span className="kb-cell-status">
-                          <StatusLine status={base.status} />
+                        <span className="kb-row-actions">
+                          <span className="kb-row-chip kb-cell-status">
+                            <StatusLine status={base.status} />
+                          </span>
+                          <span className="kb-row-manage">
+                            Manage
+                            <Icon name="chevron" size={14} sw={2} />
+                          </span>
                         </span>
-                        <span className="kb-cell-muted kb-col-sources">{sources}</span>
-                        <span className="kb-cell-muted kb-col-chunks">{chunks}</span>
-                        <span className="kb-cell-muted kb-col-id notranslate">{shortId(base.knowledge_base_id)}</span>
-                        <span aria-hidden="true" className="kb-cell-chevron">›</span>
                       </Link>
                     );
                   })
@@ -1587,6 +1605,7 @@ export default function KnowledgeBasePage({ knowledgeBaseId }: { knowledgeBaseId
                   <ConversationPager
                     busy={pageIsStale}
                     label="Knowledge base pages"
+                    noun={["knowledge base", "knowledge bases"]}
                     onPage={goToPage}
                     page={page}
                     pageSize={KB_PAGE_SIZE}

@@ -21,6 +21,9 @@ export function SignedOutGate({ children }: { children: React.ReactNode }) {
 
   // Only reached in the browser (Clerk never reports loaded on the server).
   const returnTo = window.location.pathname + window.location.search + window.location.hash;
+  // A new account from the dashboard's front page starts on the Chat Agents
+  // page; from any other dashboard page it comes back to that page.
+  const signUpTo = /^\/dashboard\/?$/.test(window.location.pathname) ? "/dashboard/chat" : returnTo;
 
   return (
     <div className={styles.backdrop}>
@@ -34,10 +37,10 @@ export function SignedOutGate({ children }: { children: React.ReactNode }) {
           This page is part of the Wapzen dashboard. Log in, or create a free account, to open it.
         </p>
         <div className={styles.actions}>
-          <SignInButton mode="modal" forceRedirectUrl={returnTo} signUpForceRedirectUrl={returnTo}>
+          <SignInButton mode="modal" forceRedirectUrl={returnTo} signUpForceRedirectUrl={signUpTo}>
             <button className={styles.primary} type="button">Log in</button>
           </SignInButton>
-          <SignUpButton mode="modal" forceRedirectUrl={returnTo} signInForceRedirectUrl={returnTo}>
+          <SignUpButton mode="modal" forceRedirectUrl={signUpTo} signInForceRedirectUrl={returnTo}>
             <button className={styles.ghost} type="button">Sign up</button>
           </SignUpButton>
         </div>

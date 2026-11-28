@@ -448,17 +448,21 @@
  * re-pointed at green for whatever sits inside the element carrying the class.
  * The button fill is dark enough for white label text (5.3:1) in both themes.
  */
+/* Dashboard accent (2026-11-29, user ask "less greeny"): green is kept for the
+   main action buttons only. Selected tabs, soft tints, rings, borders and
+   accent text are neutral greys. Status colours (--app-green-* for Live,
+   Connected, Completed…) are separate and unchanged. */
 .app-accent-green {
   --app-primary: #0b7a58;
   --app-primary-2: #0f8f68;
-  --app-primary-light: var(--app-green);
-  --app-primary-soft: var(--app-green-soft);
-  --app-primary-soft-2: var(--app-green-soft-2);
-  --app-primary-ring: var(--app-green-soft-2);
-  --app-primary-ring-strong: var(--app-green);
-  --app-primary-border: var(--app-green-border);
-  --app-primary-text: var(--app-green-text);
-  --app-primary-glow: rgba(15, 143, 104, 0.28);
+  --app-primary-light: var(--app-text-soft, var(--app-muted));
+  --app-primary-soft: var(--app-hover-2);
+  --app-primary-soft-2: var(--app-hover-2);
+  --app-primary-ring: var(--app-border-strong);
+  --app-primary-ring-strong: var(--app-muted);
+  --app-primary-border: var(--app-border-strong);
+  --app-primary-text: var(--app-text);
+  --app-primary-glow: rgba(0, 0, 0, 0.18);
 }
 
 @theme inline {
@@ -1037,5 +1041,76 @@ textarea {
   }
   .rise {
     opacity: 1;
+  }
+}
+
+/* Every dashboard drawer (a knowledge base, tool, order, number, group or
+   conversation opened from a list) floats as a rounded panel with a gap at
+   the top, right and bottom, instead of touching the screen edges
+   (user ask 2026-11-29). Page styles set the drawers' size and animation;
+   this only moves them off the edges. */
+.kb-split.has-selection .kb-pane-detail,
+.tools-split.has-selection .tools-pane-detail,
+.phone-split.has-selection .phone-pane-detail,
+.grp-split.has-selection .grp-pane-detail,
+.conv-split.has-selection .conv-pane-detail,
+.calls-split.has-selection .calls-pane-detail,
+.bc-config,
+.cv-drawer {
+  border: 1px solid var(--app-border-strong) !important;
+  border-radius: 20px !important;
+  bottom: 16px !important;
+  height: auto !important;
+  max-height: calc(100dvh - 32px) !important;
+  right: 16px !important;
+  top: 16px !important;
+}
+.conv-split.has-selection .conv-pane-detail,
+.bc-config,
+.cv-drawer { overflow: hidden !important; }
+@media (max-width: 900px) {
+  .kb-split.has-selection .kb-pane-detail,
+  .tools-split.has-selection .tools-pane-detail,
+  .phone-split.has-selection .phone-pane-detail,
+  .grp-split.has-selection .grp-pane-detail,
+  .conv-split.has-selection .conv-pane-detail,
+  .calls-split.has-selection .calls-pane-detail,
+  .bc-config,
+  .cv-drawer {
+    border-radius: 16px !important;
+    bottom: 10px !important;
+    max-height: calc(100dvh - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+    right: 10px !important;
+    top: 10px !important;
+  }
+}
+
+/* List page headers on phones (Knowledge Base, Tools, Orders, Phone Numbers):
+   the title on the left and the New button on the right, on one line; the
+   button keeps only "New" (user ask 2026-11-29). */
+.head-label-short { display: none; }
+@media (max-width: 640px) {
+  .kb-page-head, .tools-page-head, .phone-page-head { align-items: flex-start !important; flex-wrap: nowrap !important; gap: 12px !important; }
+  .kb-page-heading, .tools-page-heading, .phone-page-heading { flex: 1 1 auto; min-width: 0; }
+  .kb-page-new, .tools-page-new, .phone-page-new, .orders-export-btn { flex: 0 0 auto; }
+  .head-label-full { display: none; }
+  .head-label-short { display: inline; }
+}
+
+/* Phones: every drawer uses the whole screen width (user ask 2026-11-29),
+   keeping the same 10px floating margin all round. */
+@media (max-width: 640px) {
+  .kb-split.has-selection .kb-pane-detail,
+  .tools-split.has-selection .tools-pane-detail,
+  .phone-split.has-selection .phone-pane-detail,
+  .grp-split.has-selection .grp-pane-detail,
+  .conv-split.has-selection .conv-pane-detail,
+  .calls-split.has-selection .calls-pane-detail,
+  .bc-config,
+  .cv-drawer {
+    left: 10px !important;
+    max-width: none !important;
+    width: auto !important;
   }
 }

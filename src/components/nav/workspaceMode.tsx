@@ -73,6 +73,8 @@ const voiceNavItems: WorkspaceNavItem[] = [
 // agent list, the call log and outbound campaigns. Grouped like Retell's menu:
 // what you build, where it runs, what it produced.
 const chatNavItems: WorkspaceNavItem[] = [
+  // A demo snapshot of the workspace's features, with sample numbers.
+  { label: "Overview", icon: "grid", group: "Build", href: "/dashboard/overview" },
   { label: "Chat Agents", icon: "chat", group: "Build", href: "/dashboard/chat" },
   { label: "Knowledge Base", icon: "book", group: "Build", href: "/dashboard/knowledge-base" },
   { label: "Tools", icon: "wrench", group: "Build", href: "/dashboard/tools" },

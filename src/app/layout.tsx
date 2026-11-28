@@ -87,7 +87,7 @@ export default function RootLayout({
     // instead of bouncing back to the landing page.
     <ClerkProvider
       signInFallbackRedirectUrl="/dashboard"
-      signUpFallbackRedirectUrl="/dashboard"
+      signUpFallbackRedirectUrl="/dashboard/chat"
     >
       <html
         lang="en"

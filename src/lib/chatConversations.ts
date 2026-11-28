@@ -216,6 +216,24 @@ export async function setChatConversationAiReply(
   return envelope.data;
 }
 
+// markChatConversationDone clears the red "Human needed" flag without touching
+// the AI switch: a person has dealt with the customer.
+export async function markChatConversationDone(
+  id: string,
+  getToken: AuthTokenGetter
+): Promise<ApiChatConversation> {
+  const envelope = await request<ApiChatConversation>(
+    `${dashboardPath}/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ needs_attention: false }),
+    },
+    getToken
+  );
+  return envelope.data;
+}
+
 // sendChatConversationMessage writes on the thread as the agent: the message
 // goes out on the number the thread runs on and comes back as the turn it was
 // saved as, so the transcript can be extended without re-reading it.

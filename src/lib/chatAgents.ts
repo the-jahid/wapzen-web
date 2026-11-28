@@ -83,11 +83,13 @@ export type ChatFilesSection = {
   files_enabled: boolean;
 };
 
-// How the agent writes. short_replies on (the default): a line or two, like a
-// person texting; off, the agent picks the length. Absent from servers that
-// predate it, so it is only sent back when returned.
+// Agent Rules. short_replies on (the default): a line or two, like a person
+// texting; off, the agent picks the length. agent_rules: the owner's own rules,
+// sent to the model right after the prompt ('' = none). Each is absent from
+// servers that predate it, so it is only sent back when returned.
 export type ChatBehaviorSection = {
   short_replies: boolean;
+  agent_rules?: string;
 };
 
 // What the running server reports about serving the agent. Never saved: it is

@@ -18,11 +18,17 @@ export function Brand({ href = "#top" }: { href?: string }) {
   return <a href={href} className={`${styles.brand} notranslate`} aria-label="Wapzen home"><span><BrandMark priority /></span>wapzen<span className={styles.brandDot}>.</span></a>;
 }
 
+/** A new account lands on the Chat Agents page, where its first agent is made
+    (user ask 2026-11-29). Logging in still lands on the dashboard. */
+export const SIGN_UP_LANDING = "/dashboard/chat";
+
 /** `to` is where sign-up (or "Open dashboard") lands, e.g. /dashboard/voice/agents from a voice post. */
 export function GetStarted({ label = "Create your agent", dark = false, to = "/dashboard" }: { label?: string; dark?: boolean; to?: string }) {
   const className = `${styles.button} ${dark ? styles.darkButton : styles.greenButton}`;
+  // The plain dashboard link means "wherever a new account starts": the agents.
+  const signUpTo = to === "/dashboard" ? SIGN_UP_LANDING : to;
   return <AuthSwitch
-    signedOut={<SignUpButton mode="modal" forceRedirectUrl={to} signInForceRedirectUrl={to}><button type="button" className={className}>{label}<ArrowUpRight size={17} /></button></SignUpButton>}
+    signedOut={<SignUpButton mode="modal" forceRedirectUrl={signUpTo} signInForceRedirectUrl={to}><button type="button" className={className}>{label}<ArrowUpRight size={17} /></button></SignUpButton>}
     signedIn={<a href={to} className={className}>Open dashboard<ArrowUpRight size={17} /></a>}
   />;
 }
@@ -34,7 +40,7 @@ export function WhatsAppButton({ href, label }: { href: string; label: string })
 
 export function SiteHeader({ links, brandHref, locale = "en" }: { links: Array<{ href: string; label: string }>; brandHref?: string; locale?: Locale }) {
   const { ui } = locales[locale];
-  return <ResizableNavbar brand={<Brand href={brandHref} />} links={links} actions={<><ThemeToggleButton /><AuthSwitch signedOut={<><SignInButton mode="modal" forceRedirectUrl="/dashboard" signUpForceRedirectUrl="/dashboard"><button className={styles.loginGhost} type="button">{ui.login}</button></SignInButton><SignUpButton mode="modal" forceRedirectUrl="/dashboard" signInForceRedirectUrl="/dashboard"><button className={styles.login} type="button">{ui.signup}<ArrowUpRight size={14} /></button></SignUpButton></>} signedIn={<><a href="/dashboard" className={styles.login}>{ui.dashboard}</a><UserButton /></>} /></>} />;
+  return <ResizableNavbar brand={<Brand href={brandHref} />} links={links} actions={<><ThemeToggleButton /><AuthSwitch signedOut={<><SignInButton mode="modal" forceRedirectUrl="/dashboard" signUpForceRedirectUrl={SIGN_UP_LANDING}><button className={styles.loginGhost} type="button">{ui.login}</button></SignInButton><SignUpButton mode="modal" forceRedirectUrl={SIGN_UP_LANDING} signInForceRedirectUrl="/dashboard"><button className={styles.login} type="button">{ui.signup}<ArrowUpRight size={14} /></button></SignUpButton></>} signedIn={<><a href="/dashboard" className={styles.login}>{ui.dashboard}</a><UserButton /></>} /></>} />;
 }
 
 // The footer's SOLUTIONS column lists the pages in the current language (or
