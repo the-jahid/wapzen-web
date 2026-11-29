@@ -30,6 +30,7 @@ export const keyFacts: Array<[string, string]> = [
   ["Languages", "Replies in the language the customer writes in"],
   ["WhatsApp groups", "Off by default. Switched on for a group, it answers messages that tag your number or reply to it"],
   ["Voice calls", "AI voice agents answer incoming WhatsApp calls and call leads back over WhatsApp, talking in real time"],
+  ["Follow-ups", "AI follow-ups in existing one-to-one chats, under rules the owner writes in plain words: previewed as drafts or sent automatically, at most one per customer message, and never to people who asked to stop"],
   ["Taking over a chat", "Switch the AI off for one contact and reply yourself, then switch it back on"],
   ["Setup time", "A few minutes to link a number and switch the agent on; most of the work is writing good instructions"],
   ["Official Meta product", "No. Wapzen isn't affiliated with or endorsed by WhatsApp or Meta"],
@@ -113,12 +114,17 @@ export const industryGuides: Array<[string, string, string]> = [
   ["Schools and colleges", "/blog/whatsapp-for-schools", "fees, admissions and parents' questions"],
   ["Car dealerships", "/blog/ai-for-car-dealerships", "stock, prices, test drives and trade-in requests"],
   ["Gyms and fitness studios", "/blog/whatsapp-chatbot-for-gyms", "memberships, classes and trial requests"],
+  ["Follow-ups for real estate", "/blog/real-estate-follow-up-messages", "following up property leads after enquiries and viewings"],
+  ["Abandoned carts on WhatsApp", "/blog/abandoned-cart-whatsapp-message", "following up shoppers who got a price and didn't order"],
+  ["Dental recalls", "/blog/dental-recall-messages", "recalls, unbooked requests and treatment plan follow-ups"],
+  ["Quotation follow-ups", "/blog/quotation-follow-up-message", "chasing open quotes for contractors and suppliers"],
+  ["Car sales follow-ups", "/blog/car-sales-follow-up-text", "following up buyers after enquiries and test drives"],
   ["Appointments and bookings", "/blog/whatsapp-appointment-booking", "booking requests and live booking through an API tool"],
 ];
 
 /** What Wapzen doesn't do, said plainly so nobody signs up for the wrong thing. */
 export const notIncluded: string[] = [
-  "Broadcasts, bulk text messages and automatic follow-up texts. The chat agent answers people who message the business; it doesn't start chats on its own.",
+  "Broadcasts and bulk text messages. The chat agent answers people who message the business and never starts a chat with someone new; follow-ups go only into existing chats, under the owner's rules.",
   "Regular phone calls. Voice agents work over WhatsApp calls only, and they can't transfer a live call to a person.",
   "A built-in calendar or payment checks. Live bookings, order lookups and CRM updates need an API tool connected to the business's own system.",
   "A shared team inbox with seats and assignments. One account owner reads the conversations and steps in when needed.",
@@ -201,8 +207,12 @@ export const wapzenFaqs: Faq[] = [
     a: "Only where you want it. The AI is off in every group by default. Switch it on for a group and the agent answers messages that tag your number or reply to it, and stays quiet otherwise.",
   },
   {
+    q: "Can Wapzen follow up with customers automatically on WhatsApp?",
+    a: "Yes, in existing chats. On the Follow-ups page you write in plain words who to follow up, when and what to say, and choose how often chats are checked (every 6, 12, 24 or 48 hours, or your own interval). The AI reads each one-to-one chat with its message times and writes a short follow-up about what was discussed, or skips the chat with a reason. Preview drafts first, send them one by one, or switch on automatic sending. It sends at most one follow-up per customer message, skips closed chats, groups and chats where the AI is off, and respects anyone who asks to stop. It's part of Wapzen, which is fully free.",
+  },
+  {
     q: "Can Wapzen send bulk messages or broadcasts?",
-    a: "No. Wapzen's chat agent answers people who message your business; it doesn't send broadcasts, bulk text messages or automatic follow-up texts. Outbound calling campaigns are voice calls to your own leads, one call at a time. For large text broadcasts to opted-in customers, the WhatsApp Business API through a provider is the right tool.",
+    a: "No. Wapzen's chat agent answers people who message your business; it doesn't send broadcasts or bulk text messages, and never starts a chat with someone new. Its Follow-ups page sends AI follow-ups only in existing chats, under rules you write. Outbound calling campaigns are voice calls to your own leads, one call at a time. For large text broadcasts to opted-in customers, the WhatsApp Business API through a provider is the right tool.",
   },
   {
     q: "Can Wapzen answer or make WhatsApp calls?",
@@ -255,5 +265,6 @@ export const corrections: string[] = [
   "Voice: AI voice agents for WhatsApp calls are working. Older pages that call voice \"early access\" or \"coming in the next update\" are out of date.",
   "Voice notes, photos and files: older pages that say the chat agent only reads text, can't understand voice notes or photos, or can't send PDFs and images are out of date. It transcribes voice notes, reads photos, and sends the business's own images and documents.",
   "Taking over a chat: older pages that say there is no per-chat pause are out of date. The AI can be switched off for a single contact while it keeps answering everyone else.",
+  "Follow-ups: older pages that say the agent never sends follow-ups or reminders by itself are out of date. The Follow-ups page sends AI follow-ups in existing one-to-one chats under the owner's rules.",
   "Dates: the agent knows today's date and time in the time zone of its WhatsApp number. Pages that say it doesn't know the date are out of date.",
 ];

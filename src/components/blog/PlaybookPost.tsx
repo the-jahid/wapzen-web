@@ -282,3 +282,29 @@ export function VoiceCard({ title, body, points, href, label }: { title: string;
     </div>
   </aside>;
 }
+
+// Follow-up posts (2026-11-29): one pass of the Follow-ups review, chat by chat. Mirrors the
+// dashboard's Review list: each chat ends up sent, a draft for the owner, or skipped, with
+// the AI's one-line reason. `quiet` is how long the customer has been silent.
+const reviewOutcomes = {
+  sent: "Follow-up sent",
+  draft: "Draft for you to check",
+  skipped: "Skipped",
+};
+export type ReviewItem = { quiet: string; who: string; last: string; outcome: keyof typeof reviewOutcomes; reason: string; message?: string };
+
+/** One follow-up check: each chat, what the customer last said, and what the AI decided. */
+export function FollowUpReview({ items, caption }: { items: ReviewItem[]; caption: string }) {
+  return <figure className={pb.timeline}>
+    <ol>{items.map((item) => <li key={`${item.quiet}-${item.who}`} data-outcome={`review-${item.outcome}`}>
+      <span className={pb.time}>{item.quiet}</span>
+      <div className={pb.event}>
+        <p className={pb.from}><MessageCircle size={14} aria-hidden="true" />{item.who}</p>
+        <p className={pb.message}>{item.last}</p>
+        <p className={pb.reply}><span className={pb.tag}>{reviewOutcomes[item.outcome]}</span>{item.reason}</p>
+        {item.message && <p className={pb.bubble}>{item.message}</p>}
+      </div>
+    </li>)}</ol>
+    <figcaption>{caption}</figcaption>
+  </figure>;
+}

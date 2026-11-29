@@ -149,3 +149,7 @@
   .who { padding-top: 0; text-align: left; }
   .action { margin-left: 0; }
 }
+
+/* One follow-up check (FollowUpReview): the timeline, coloured by the decision */
+.timeline li[data-outcome="review-draft"] { --dot: #d79a1e; }
+.timeline li[data-outcome="review-skipped"] { --dot: #8b93a1; }

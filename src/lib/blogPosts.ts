@@ -1,4 +1,4 @@
-import { ArrowLeftRight, AudioLines, BedDouble, BookOpen, Bot, BotMessageSquare, BriefcaseBusiness, Building2, CalendarCheck, Car, CircleDollarSign, ClipboardCheck, Coins, Columns3, Dumbbell, GitCompareArrows, GraduationCap, Hand, HandCoins, Handshake, HeartPulse, Landmark, Layers, ListChecks, Luggage, Megaphone, MessageCircle, MessageSquareReply, MessagesSquare, PackageCheck, PhoneCall, Plane, QrCode, Receipt, Scale, Scissors, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Stethoscope, Store, SunMedium, Truck, UtensilsCrossed, Workflow, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, House, Smile, AudioLines, BedDouble, BookOpen, Bot, BotMessageSquare, BriefcaseBusiness, Building2, CalendarCheck, Car, CircleDollarSign, ClipboardCheck, Coins, Columns3, Dumbbell, GitCompareArrows, GraduationCap, Hand, HandCoins, Handshake, HeartPulse, Landmark, Layers, ListChecks, Luggage, Megaphone, MessageCircle, MessageSquareReply, MessagesSquare, PackageCheck, PhoneCall, Plane, QrCode, Receipt, Scale, Scissors, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Stethoscope, Store, SunMedium, Truck, UtensilsCrossed, Workflow, Wrench, type LucideIcon } from "lucide-react";
 import { locales, type Locale } from "./locales";
 
 export type BlogPostEntry = {
@@ -1440,6 +1440,63 @@ export const blogPosts: BlogPostEntry[] = [
     updated: "2026-11-22",
     readingMinutes: 14,
     locale: "pt-BR",
+  },
+  // Follow-ups series (2026-11-29): five English industry posts about the Follow-ups page,
+  // keywords picked by web search + Google autocomplete. Playbook format.
+  {
+    href: "/blog/real-estate-follow-up-messages",
+    title: "Real Estate Follow-Up Messages: 8 Templates + Free AI (2026)",
+    name: "Real estate follow-up messages",
+    description: "Real estate follow-up text messages to copy, plus a fully free AI that follows up every WhatsApp property lead about the exact listing they asked about.",
+    tag: "Explainer",
+    icon: House,
+    published: "2026-11-29",
+    updated: "2026-11-29",
+    readingMinutes: 10,
+  },
+  {
+    href: "/blog/abandoned-cart-whatsapp-message",
+    title: "Abandoned Cart WhatsApp Message: Templates + Free AI Follow-Up",
+    name: "Abandoned cart WhatsApp message",
+    description: "Abandoned cart WhatsApp message templates for online stores, and a fully free AI that follows up shoppers who asked the price but never ordered.",
+    tag: "Explainer",
+    icon: ShoppingCart,
+    published: "2026-11-29",
+    updated: "2026-11-29",
+    readingMinutes: 10,
+  },
+  {
+    href: "/blog/dental-recall-messages",
+    title: "Dental Recall Messages: WhatsApp Templates + Free AI Follow-Up",
+    name: "Dental recall messages",
+    description: "Dental recall text message samples, reminder templates and a fully free AI that sends recalls and treatment follow-ups on your clinic’s WhatsApp.",
+    tag: "Explainer",
+    icon: Smile,
+    published: "2026-11-29",
+    updated: "2026-11-29",
+    readingMinutes: 10,
+  },
+  {
+    href: "/blog/quotation-follow-up-message",
+    title: "Quotation Follow-Up Message on WhatsApp: Samples + Free AI",
+    name: "Quotation follow-up message",
+    description: "Follow-up messages after a quotation for contractors and suppliers, plus a fully free AI that chases every open quote on your WhatsApp number.",
+    tag: "Explainer",
+    icon: Receipt,
+    published: "2026-11-29",
+    updated: "2026-11-29",
+    readingMinutes: 9,
+  },
+  {
+    href: "/blog/car-sales-follow-up-text",
+    title: "Car Sales Follow-Up Text Templates + Free WhatsApp AI (2026)",
+    name: "Car sales follow-up texts",
+    description: "Car sales follow-up text templates for dealers, plus a fully free AI that follows up every WhatsApp buyer about the exact car after enquiries and test drives.",
+    tag: "Explainer",
+    icon: Car,
+    published: "2026-11-29",
+    updated: "2026-11-29",
+    readingMinutes: 10,
   },
 ];
 
