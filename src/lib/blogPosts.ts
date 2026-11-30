@@ -1498,6 +1498,58 @@ export const blogPosts: BlogPostEntry[] = [
     updated: "2026-11-29",
     readingMinutes: 10,
   },
+  // Peru round 2 and the first Dutch posts (2026-11-30), picked by
+  // docs/seo-blog-peru-nl-research.mjs pe|nl|be: Peru real estate and accountants; Dutch
+  // webshop customer service and hotels, B&Bs and campsites (Netherlands and Flanders).
+  // Question-and-answer format.
+  {
+    href: "/es-pe/blog/ia-para-inmobiliarias",
+    title: "IA para inmobiliarias en Perú: agente de WhatsApp gratis",
+    name: "IA para inmobiliarias",
+    description: "IA para inmobiliarias en Perú: un agente de WhatsApp gratis que responde precios y planos, califica interesados, toma pedidos de visita y avisa al asesor.",
+    tag: "Explainer",
+    icon: Building2,
+    published: "2026-11-30",
+    updated: "2026-11-30",
+    readingMinutes: 13,
+    locale: "es-PE",
+  },
+  {
+    href: "/es-pe/blog/ia-para-contadores",
+    title: "IA para contadores en Perú: agente de WhatsApp gratis",
+    name: "IA para contadores y estudios contables",
+    description: "IA para contadores en Perú: un agente de WhatsApp gratis que responde documentos y fechas del cronograma SUNAT, confirma lo recibido y avisa al contador.",
+    tag: "Explainer",
+    icon: Coins,
+    published: "2026-11-30",
+    updated: "2026-11-30",
+    readingMinutes: 13,
+    locale: "es-PE",
+  },
+  {
+    href: "/nl/blog/ai-klantenservice-whatsapp-webshop",
+    title: "AI-klantenservice via WhatsApp voor je webshop: gratis",
+    name: "AI-klantenservice via WhatsApp voor webshops",
+    description: "AI-klantenservice via WhatsApp voor webshops in Nederland en België: verzending, maten en retouren dag en nacht beantwoord, in elke taal. Gratis, zonder Meta-API.",
+    tag: "Explainer",
+    icon: ShoppingCart,
+    published: "2026-11-30",
+    updated: "2026-11-30",
+    readingMinutes: 13,
+    locale: "nl",
+  },
+  {
+    href: "/nl/blog/whatsapp-chatbot-hotel",
+    title: "WhatsApp-chatbot voor hotels, B&B’s en campings: gratis AI",
+    name: "WhatsApp-chatbot voor hotels, B&B’s en campings",
+    description: "Gratis WhatsApp-chatbot voor hotels, B&B’s en campings: beantwoordt gasten in het Duits, Engels en Nederlands en noteert boekingsaanvragen. Zonder Meta-API.",
+    tag: "Explainer",
+    icon: BedDouble,
+    published: "2026-11-30",
+    updated: "2026-11-30",
+    readingMinutes: 13,
+    locale: "nl",
+  },
 ];
 
 export const postsIn = (locale: Locale) => blogPosts.filter((post) => (post.locale ?? "en") === locale);

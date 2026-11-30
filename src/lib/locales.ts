@@ -1,11 +1,11 @@
 // Languages of the public marketing pages. English pages live at the root;
 // the others under /pt-br, /es, /es-mx, /es-co, /es-cl, /es-pe, /it, /de, /ar-sa, /ar-eg,
-// /id, /fi and /ms (see app/<prefix>/layout.tsx). Each
+// /id, /fi, /ms and /nl (see app/<prefix>/layout.tsx). Each
 // localized page names its English equivalent in lib/marketingPages.ts (blog
 // posts in lib/blogPosts.ts), which drives the hreflang alternates. The
 // dashboard itself is English-only.
 
-export type Locale = "en" | "pt-BR" | "es" | "es-MX" | "es-CO" | "es-CL" | "es-PE" | "it" | "de" | "ar-SA" | "ar-EG" | "id" | "fi" | "ms";
+export type Locale = "en" | "pt-BR" | "es" | "es-MX" | "es-CO" | "es-CL" | "es-PE" | "it" | "de" | "ar-SA" | "ar-EG" | "id" | "fi" | "ms" | "nl";
 
 /** The blog index and the fixed text of its posts, in one language. */
 export type BlogUi = {
@@ -913,6 +913,70 @@ export const locales: Record<Locale, {
         learnMore: "Ketahui lagi",
         choose: (name) => `Pilih ${name} jika…`,
         aboutWapzen: { title: "Tentang Wapzen", body: "Wapzen percuma sepenuhnya. Ia meletakkan ejen AI pada nombor WhatsApp yang anda sudah guna, peribadi atau Business, untuk menjawab mesej dan panggilan WhatsApp pelanggan dengan maklumat perniagaan anda. Tanpa kad kredit, tanpa WhatsApp Business API dan tanpa caj bagi setiap mesej." },
+      },
+    },
+  },
+  // Dutch (Netherlands and Flanders): the blog only. hreflang "nl" covers both countries.
+  nl: {
+    hreflang: "nl",
+    htmlLang: "nl",
+    ogLocale: "nl_NL",
+    label: "Nederlands",
+    fallback: "en",
+    ui: {
+      nav: { features: "Functies", pricing: "Prijzen", tools: "Gratis tools", faq: "Veelgestelde vragen", faqHref: "#faq" },
+      login: "Inloggen",
+      signup: "Account maken",
+      dashboard: "Dashboard",
+      home: "Home",
+      breadcrumb: "Kruimelpad",
+      startFree: "Gratis starten",
+      explore: ["Ontdek meer.", "Wapzen, gratis."],
+      readMore: "Lees meer",
+      openTools: "Open de tools",
+      toolsTitle: "Gratis WhatsApp-tools",
+      toolsBody: "Link- en QR-codegenerators, landcodes en meer. In het Engels, zonder account.",
+      copy: "Kopiëren",
+      copied: "Gekopieerd",
+      footer: {
+        tagline: ["AI-chatbots en AI-spraakagents voor WhatsApp.", "Met de informatie van je eigen bedrijf."],
+        product: "PRODUCT",
+        features: "Functies",
+        chatbot: "AI-chatbot",
+        voiceAgent: "AI-spraakagent",
+        useCases: "Toepassingen",
+        industries: "Branches",
+        howItWorks: "Zo werkt het",
+        faq: "Veelgestelde vragen",
+        freeTools: "GRATIS TOOLS",
+        allTools: "Alle tools",
+        solutions: "OPLOSSINGEN",
+        connect: "CONTACT",
+        sayHello: "Stuur een bericht",
+        rights: "Alle rechten voorbehouden.",
+        backToTop: "Terug naar boven ↑",
+        languages: "Talen",
+      },
+      blog: {
+        href: "/nl/blog",
+        label: "Blog",
+        dateLocale: "nl-NL",
+        author: "Team Wapzen",
+        updated: "Bijgewerkt op",
+        minRead: (minutes) => `${minutes} min lezen`,
+        tags: { Comparison: "Vergelijking", Alternatives: "Alternatieven", Guide: "Handleiding", Explainer: "Uitleg" },
+        onThisPage: "Op deze pagina",
+        faqTitle: "Veelgestelde vragen",
+        sourcesTitle: "Bronnen",
+        guideTitle: "Over deze handleiding",
+        guideNote: (date) => `De stappen en schermafbeeldingen komen uit het Wapzen-dashboard van ${date}, met voorbeeldgegevens: bedrijven, personen en telefoonnummers zijn verzonnen.`,
+        explainerNote: (date) => `De feiten en prijzen in dit artikel komen uit de bronnen hieronder, gecontroleerd op ${date}. Meta, andere aanbieders en de wet veranderen vaak: controleer ze bij de bron voordat je een beslissing neemt.`,
+        comparisonNote: (date) => `Prijzen en functies komen van de pagina van elke aanbieder, gecontroleerd op ${date}. Ze veranderen vaak: controleer ze op de site van de aanbieder voordat je iets afsluit.`,
+        keepReading: ["Lees verder.", "Meer van de blog."],
+        readPost: "Lees het artikel",
+        learnMore: "Meer weten",
+        choose: (name) => `Kies ${name} als…`,
+        aboutWapzen: { title: "Over Wapzen", body: "Wapzen is volledig gratis. Het zet een AI-agent op het WhatsApp-nummer dat je al gebruikt, privé of Business, die de berichten en WhatsApp-oproepen van je klanten beantwoordt met de informatie van je bedrijf. Geen creditcard, geen WhatsApp Business API en geen kosten per bericht." },
       },
     },
   },

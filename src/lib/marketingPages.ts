@@ -193,6 +193,7 @@ export const localeHome: Record<Locale, string> = {
   id: "/id/blog",
   fi: "/fi/blog",
   ms: "/ms/blog",
+  nl: "/nl/blog",
 };
 
 // Every page that can have a translation: marketing pages, blog posts, and
