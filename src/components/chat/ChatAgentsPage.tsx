@@ -874,8 +874,8 @@ const css = `
 .chat-config-drawer-heading { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
 .chat-config-drawer-title { font-size: 15px; font-weight: 700; margin: 0; }
 .chat-config-drawer-meta { color: var(--subtle); font-size: 12px; }
-.chat-config-drawer-close { align-items: center; background: transparent; border: 1px solid var(--app-border-strong); border-radius: 10px; color: var(--muted); cursor: pointer; display: inline-flex; flex: 0 0 auto; height: 34px; justify-content: center; width: 34px; }
-.chat-config-drawer-close:hover { background: var(--app-hover); color: var(--text); }
+.chat-config-drawer-close { align-items: center; background: #dc2626; border: 1px solid #dc2626; border-radius: 10px; color: #fff; cursor: pointer; display: inline-flex; flex: 0 0 auto; height: 34px; justify-content: center; width: 34px; }
+.chat-config-drawer-close:hover { background: #b91c1c; border-color: #b91c1c; }
 .chat-config-drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; scrollbar-color: var(--app-border-strong) transparent; scrollbar-width: thin; }
 .chat-config-drawer-body::-webkit-scrollbar { width: 6px; }
 .chat-config-drawer-body::-webkit-scrollbar-thumb { background: var(--app-border-strong); border-radius: 6px; }
@@ -887,9 +887,11 @@ const css = `
 .chat-config-drawer-body .chat-chip svg { height: 12px; width: 12px; }
 @keyframes chat-config-in { from { transform: translateX(calc(100% + 24px)); } to { transform: none; } }
 @keyframes chat-config-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Phones: the same panel opens in the middle of the screen. */
 @media (max-width: 900px) {
-  .chat-config-drawer { border-radius: 16px; bottom: auto; max-height: calc(100dvh - 20px); right: 10px; top: 10px; width: calc(100vw - 20px); }
+  .chat-config-drawer { animation-name: chat-config-pop; border-radius: 16px; bottom: 10px; box-shadow: 0 18px 48px rgba(0,0,0,.55); height: fit-content; left: 10px; margin: auto; max-height: calc(100dvh - 20px); right: 10px; top: 10px; width: auto; }
 }
+@keyframes chat-config-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .chat-config-drawer, .chat-config-backdrop { animation: none; } }
 /* Unsaved edits: a bar floating at the foot of the screen with Discard and
    Update (edits are no longer saved as they happen). */

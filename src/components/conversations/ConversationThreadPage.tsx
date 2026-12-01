@@ -573,8 +573,8 @@ const threadCSS = `
 .cv-thread-head p{color:var(--app-muted);font-size:11px;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cv-thread-phone{color:var(--app-text-soft);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700}
 .cv-thread-actions{display:flex;flex:0 0 auto;gap:4px;margin-left:auto}
-.cv-close-x{align-items:center;background:var(--app-panel-hover);border:1px solid var(--app-line);border-radius:9px;color:var(--app-text-soft);cursor:pointer;display:inline-flex;flex:0 0 auto;height:32px;justify-content:center;margin-left:2px;width:32px}
-.cv-close-x:hover{background:var(--app-hover-2,var(--app-panel-hover));color:var(--app-text)}
+.cv-close-x{align-items:center;background:#dc2626;border:1px solid #dc2626;border-radius:9px;color:#fff;cursor:pointer;display:inline-flex;flex:0 0 auto;height:32px;justify-content:center;margin-left:2px;width:32px}
+.cv-close-x:hover{background:#b91c1c;border-color:#b91c1c}
 .cv-thread-actions button{align-items:center;display:inline-flex;gap:5px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--app-primary-text);cursor:pointer;font-size:11px;font-weight:750;padding:5px 9px;white-space:nowrap}
 .cv-thread-actions button:hover{background:var(--app-panel-hover)}
 .cv-thread-actions button.danger{color:var(--app-rose)}
