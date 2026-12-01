@@ -279,6 +279,9 @@ export type ApiAgentFile = {
   mime_type: string;
   size_bytes: number;
   description: string;
+  // Shared by the images of one set (the Multiple tab), sent together under
+  // one note; null or missing for a single file.
+  group_id?: string | null;
   created_at: string;
 };
 
@@ -286,7 +289,14 @@ export type ApiAgentFile = {
 export const AGENT_FILE_ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv";
 export const AGENT_FILE_MAX_BYTES = 10 * 1024 * 1024;
 export const AGENT_FILE_DESCRIPTION_MAX = 300;
-export const AGENT_FILES_MAX = 20;
+// Every image of a set counts as one.
+export const AGENT_FILES_MAX = 100;
+// A set: 2 to 50 images under one note, 60 MB in all (big photos are shrunk
+// in the browser first, so 50 fit).
+export const AGENT_SET_ACCEPT = ".jpg,.jpeg,.png,.webp";
+export const AGENT_SET_MIN = 2;
+export const AGENT_SET_MAX = 50;
+export const AGENT_SET_MAX_BYTES = 60 * 1024 * 1024;
 
 const agentFilesPath = (agentId: string) => `/v1/dashboard/chat-agents/${encodeURIComponent(agentId)}/files`;
 
@@ -326,4 +336,42 @@ export function deleteAgentFile(agentId: string, fileId: string, getToken: AuthT
     { method: "DELETE" },
     getToken
   );
+}
+
+// Several images under one note, which the agent sends together. All are
+// added or none.
+export function uploadAgentFileSet(
+  agentId: string,
+  images: File[],
+  description: string,
+  getToken: AuthTokenGetter
+): Promise<ApiAgentFile[]> {
+  const form = new FormData();
+  form.append("description", description);
+  for (const image of images) form.append("files", image, image.name);
+  return request<ApiAgentFile[]>(`${agentFilesPath(agentId)}/sets`, { method: "POST", body: form }, getToken);
+}
+
+export function deleteAgentFileSet(agentId: string, groupId: string, getToken: AuthTokenGetter) {
+  return request<{ group_id: string; deleted: number }>(
+    `${agentFilesPath(agentId)}/sets/${encodeURIComponent(groupId)}`,
+    { method: "DELETE" },
+    getToken
+  );
+}
+
+// The file itself, for its owner to look at (thumbnails and the viewer).
+export async function fetchAgentFileBlob(agentId: string, fileId: string, getToken: AuthTokenGetter): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await serverFetch(
+      `${agentFilesPath(agentId)}/${encodeURIComponent(fileId)}/content`,
+      undefined,
+      getToken
+    );
+  } catch {
+    throw new ChatAgentError("Could not connect. Check your internet and try again.", 0);
+  }
+  if (!response.ok) throw new ChatAgentError(`Could not load the file (${response.status})`, response.status);
+  return response.blob();
 }

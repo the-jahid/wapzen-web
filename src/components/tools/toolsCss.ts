@@ -34,6 +34,26 @@ export const toolsCss = `
   line-height: 1.5;
 }
 .tools-shell * { box-sizing: border-box; }
+/* Orders: the photos a customer sent with their order. */
+.orders-photo-count { align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; color: var(--muted); display: inline-flex; font-size: 11px; font-weight: 700; gap: 3px; margin-left: 6px; padding: 1px 6px; vertical-align: 1px; }
+.orders-photos { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.orders-photo { aspect-ratio: 1; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; cursor: zoom-in; overflow: hidden; padding: 0; }
+.orders-photo:hover { border-color: var(--border-strong); }
+.orders-photo img { display: block; height: 100%; object-fit: cover; width: 100%; }
+.orders-photo-failed { color: var(--subtle); font-size: 11px; }
+.orders-viewer { align-items: center; backdrop-filter: blur(3px); background: rgba(0,0,0,.7); display: flex; inset: 0; justify-content: center; padding: 24px; position: fixed; z-index: 200; }
+.orders-viewer-box { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.6); color: var(--text); display: flex; flex-direction: column; max-height: calc(100dvh - 48px); max-width: min(960px, 100%); overflow: hidden; }
+.orders-viewer-head { align-items: center; border-bottom: 1px solid var(--border); display: flex; gap: 12px; padding: 12px 14px; }
+.orders-viewer-title { flex: 1 1 auto; font-size: 14px; font-weight: 700; }
+.orders-viewer-close { align-items: center; background: #dc2626; border: 1px solid #dc2626; border-radius: 10px; color: #fff; cursor: pointer; display: inline-flex; height: 32px; justify-content: center; width: 32px; }
+.orders-viewer-close:hover { background: #b91c1c; }
+.orders-viewer-stage { align-items: center; display: flex; justify-content: center; min-height: 200px; min-width: min(320px, calc(100vw - 48px)); padding: 12px; position: relative; }
+.orders-viewer-stage img { display: block; max-height: calc(100dvh - 150px); max-width: 100%; object-fit: contain; }
+.orders-viewer-loading { color: var(--muted); font-size: 13px; }
+.orders-viewer-nav { align-items: center; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; color: #fff; cursor: pointer; display: inline-flex; height: 38px; justify-content: center; position: absolute; top: 50%; transform: translateY(-50%); width: 38px; }
+.orders-viewer-nav:hover { background: rgba(0,0,0,.85); }
+.orders-viewer-nav.is-prev { left: 18px; }
+.orders-viewer-nav.is-next { right: 18px; }
 .tools-shell button, .tools-shell input, .tools-shell select, .tools-shell textarea { font: inherit; }
 .tools-shell ::-webkit-scrollbar { height: 9px; width: 9px; }
 .tools-shell ::-webkit-scrollbar-thumb { background: var(--app-border-strong); border-radius: 9px; }

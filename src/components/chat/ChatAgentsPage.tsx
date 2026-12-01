@@ -39,11 +39,17 @@ import {
   AGENT_FILE_DESCRIPTION_MAX,
   AGENT_FILE_MAX_BYTES,
   AGENT_FILES_MAX,
+  AGENT_SET_ACCEPT,
+  AGENT_SET_MAX,
+  AGENT_SET_MAX_BYTES,
+  AGENT_SET_MIN,
   ChatAgentError,
   chatAgentDefaults,
   createDashboardChatAgent,
   deleteAgentFile,
+  deleteAgentFileSet,
   deleteDashboardChatAgent,
+  fetchAgentFileBlob,
   isChatAgentLimitError,
   listAgentFiles,
   listChatAgentLiveStates,
@@ -51,6 +57,7 @@ import {
   updateAgentFile,
   updateDashboardChatAgent,
   uploadAgentFile,
+  uploadAgentFileSet,
   type ApiAgentFile,
   type ApiChatAgent,
   type ChatBehaviorSection,
@@ -734,6 +741,52 @@ const css = `
 .chat-file-edit { display: grid; gap: 8px; grid-column: 1 / -1; }
 .chat-file-form { display: grid; gap: 10px; }
 .chat-file-preview { border: 1px solid var(--border); border-radius: 10px; display: block; height: auto; max-height: 200px; max-width: 100%; width: auto; }
+/* Images & Files: Single / Multiple tabs in the modal's header. */
+.chat-files-tabs { background: var(--app-surface-2, rgba(255,255,255,.04)); border: 1px solid var(--border); border-radius: 10px; display: inline-flex; flex: 0 0 auto; gap: 2px; padding: 3px; }
+.chat-files-tab { background: transparent; border: 0; border-radius: 7px; color: var(--muted, #9ca3af); cursor: pointer; font-size: 12.5px; font-weight: 700; padding: 6px 12px; }
+.chat-files-tab:hover { color: var(--text); }
+.chat-files-tab.is-active { background: var(--app-surface, #1a1a1d); box-shadow: 0 1px 2px rgba(0,0,0,.35); color: var(--app-text-strong, var(--text)); }
+/* A set's file names under its "N images" line. */
+.chat-file-set-names { color: var(--subtle); display: block; font-size: 11.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The Multiple tab's picked images: a grid of thumbnails and an add tile. */
+.chat-file-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); max-height: 320px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+.chat-file-grid-item { aspect-ratio: 1; display: block; }
+.chat-file-grid-image { border: 1px solid var(--border); border-radius: 10px; display: block; height: 100%; object-fit: cover; width: 100%; }
+.chat-file-grid-item .chat-file-preview-remove { height: 22px; right: 4px; top: 4px; width: 22px; }
+.chat-file-grid-add { align-items: center; aspect-ratio: 1; background: transparent; border: 1px dashed var(--app-border-strong, var(--border)); border-radius: 10px; color: var(--muted); cursor: pointer; display: flex; justify-content: center; }
+.chat-file-grid-add:hover { border-color: var(--text); color: var(--text); }
+/* Uploaded images under their row, each opening the viewer. */
+/* Two rows that scroll sideways, however many images there are (filled top,
+   bottom, then the next column). */
+.chat-file-thumbs { display: grid; gap: 6px; grid-auto-columns: 56px; grid-auto-flow: column; grid-column: 1 / -1; grid-template-rows: repeat(2, 56px); justify-content: start; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 2px 0 6px; scroll-snap-type: x proximity; scrollbar-color: var(--app-border-strong, var(--border)) transparent; scrollbar-width: thin; }
+.chat-file-thumbs::-webkit-scrollbar { height: 6px; }
+.chat-file-thumbs::-webkit-scrollbar-thumb { background: var(--app-border-strong, var(--border)); border-radius: 6px; }
+/* A single image has no second row. */
+.chat-file-thumbs.is-one { grid-template-rows: 56px; }
+.chat-file-thumb-wrap { height: 56px; position: relative; scroll-snap-align: start; width: 56px; }
+.chat-file-thumb-wrap .chat-file-thumb-remove { height: 20px; right: 3px; top: 3px; width: 20px; }
+.chat-file-thumb-confirm { align-items: center; background: rgba(220,38,38,.88); border: 0; border-radius: 8px; color: #fff; cursor: pointer; display: flex; font-size: 11.5px; font-weight: 800; inset: 0; justify-content: center; position: absolute; }
+.chat-file-thumb-confirm:hover { background: #b91c1c; }
+.chat-file-thumb { background: var(--app-hover, rgba(255,255,255,.05)); border: 1px solid var(--border); border-radius: 8px; cursor: zoom-in; height: 56px; overflow: hidden; padding: 0; width: 56px; }
+.chat-file-thumb:hover { border-color: var(--text); }
+.chat-file-thumb img { display: block; height: 100%; object-fit: cover; width: 100%; }
+/* An uploaded image opened large. */
+.chat-file-viewer-box { animation: chat-confirm-in .18s ease; background: var(--app-surface); border: 1px solid var(--app-border-strong, var(--border)); border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.6); display: flex; flex-direction: column; max-height: calc(100dvh - 48px); max-width: min(960px, 100%); overflow: hidden; }
+.chat-file-viewer-head { align-items: center; border-bottom: 1px solid var(--border); display: flex; gap: 12px; padding: 12px 14px; }
+.chat-file-viewer-name { flex: 1 1 auto; font-size: 14px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-file-viewer-stage { align-items: center; display: flex; justify-content: center; min-height: 200px; min-width: min(320px, calc(100vw - 48px)); padding: 12px; position: relative; }
+.chat-file-viewer-image { display: block; height: auto; max-height: calc(100dvh - 150px); max-width: 100%; object-fit: contain; width: auto; }
+.chat-file-viewer-nav { align-items: center; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; color: #fff; cursor: pointer; display: inline-flex; height: 38px; justify-content: center; position: absolute; top: 50%; transform: translateY(-50%); width: 38px; }
+.chat-file-viewer-nav:hover { background: rgba(0,0,0,.85); }
+.chat-file-viewer-nav.is-prev { left: 18px; }
+.chat-file-viewer-nav.is-prev svg { transform: rotate(90deg); }
+.chat-file-viewer-nav.is-next { right: 18px; }
+.chat-file-viewer-nav.is-next svg { transform: rotate(-90deg); }
+/* The picked image with an X on its corner to take it back off. */
+.chat-file-preview-wrap { justify-self: start; max-width: 100%; position: relative; }
+.chat-file-preview-remove { align-items: center; background: rgba(0,0,0,.72); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; color: #fff; cursor: pointer; display: inline-flex; height: 28px; justify-content: center; position: absolute; right: 6px; top: 6px; width: 28px; }
+.chat-file-preview-remove:hover { background: #dc2626; border-color: #dc2626; }
+.chat-file-preview-remove:disabled { cursor: not-allowed; opacity: .5; }
 .chat-file-picked { color: var(--text); font-size: 12.5px; font-weight: 750; overflow-wrap: anywhere; }
 .chat-file-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .chat-file-error { color: var(--app-rose-text); font-size: 11.5px; line-height: 1.45; }
@@ -892,6 +945,9 @@ const css = `
   .chat-config-drawer { animation-name: chat-config-pop; border-radius: 16px; bottom: 10px; box-shadow: 0 18px 48px rgba(0,0,0,.55); height: fit-content; left: 10px; margin: auto; max-height: calc(100dvh - 20px); right: 10px; top: 10px; width: auto; }
 }
 @keyframes chat-config-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+/* A section that opens as a modal in the middle of the screen (Images & Files,
+   user ask 2026-12-02), wherever its row sits. */
+.chat-config-drawer.is-modal { animation-name: chat-config-pop; bottom: 0; box-shadow: 0 30px 80px rgba(0,0,0,.55); height: fit-content; left: 0; margin: auto; max-height: calc(100dvh - 48px); max-width: 640px; right: 0; top: 0; }
 @media (prefers-reduced-motion: reduce) { .chat-config-drawer, .chat-config-backdrop { animation: none; } }
 /* Unsaved edits: a bar floating at the foot of the screen with Discard and
    Update (edits are no longer saved as they happen). */
@@ -3676,25 +3732,18 @@ function Editor({
                 <ConfigSection
                   icon="bag"
                   id="orders"
+                  modal
                   isOpen={orderOpen}
                   meta={takesOrders ? "On" : "Off"}
                   onToggle={(next) => setOrderOpen(next !== null)}
                   title="Take Order"
                 >
                   <div className="chat-order-settings">
-                    <MediaToggle
-                      label="Enable order taking"
-                      on={takesOrders}
-                      onToggle={() =>
-                        onPatch((current) => {
-                          const others = (current.tools?.tool_ids ?? []).filter((id) => id !== orderTool.id);
-                          return {
-                            ...current,
-                            tools: { tool_ids: takesOrders ? others : [...others, orderTool.id] },
-                            order: { ...current.order, order_enabled: !takesOrders },
-                          };
-                        })
-                      }
+                    <OrderTakingSwitch
+                      agent={agent}
+                      onPatch={onPatch}
+                      orderTool={orderTool}
+                      takesOrders={takesOrders}
                     />
                     <OrderInstructionsField agent={agent} on={takesOrders} onPatch={onPatch} />
                     <OrderAlertField agent={agent} onPatch={onPatch} />
@@ -4627,6 +4676,9 @@ function ConfigPanel({
   // Orders are only taken with the switch on and Take Order attached. The desktop
   // Orders section is one switch for both, so Take Order isn't also a tool there.
   const takesOrders = orderEnabled && Boolean(orderTool && attachedTools.includes(orderTool.id));
+  // Order taking needs instructions before it can be switched on.
+  const [orderRefused, setOrderRefused] = useState(false);
+  const hasOrderInstructions = Boolean(agent.order?.order_instructions?.trim());
   const listedTools = rail ? chatCapableTools.filter((tool) => tool.type !== "order") : chatCapableTools;
   const listedToolIds = rail ? attachedTools.filter((id) => id !== orderTool?.id) : attachedTools;
   const ownTools = rail ? tools.filter((tool) => tool.type !== "order") : tools;
@@ -4755,12 +4807,17 @@ function ConfigPanel({
           <button
             aria-pressed={orderEnabled}
             className={`chat-order-toggle${orderEnabled ? " is-on" : ""}`}
-            onClick={() =>
+            onClick={() => {
+              if (!orderEnabled && !hasOrderInstructions) {
+                setOrderRefused(true);
+                return;
+              }
+              setOrderRefused(false);
               onPatch((current) => ({
                 ...current,
                 order: { ...current.order, order_enabled: !orderEnabled },
-              }))
-            }
+              }));
+            }}
             type="button"
           >
             <span className="chat-order-track">
@@ -4768,32 +4825,25 @@ function ConfigPanel({
             </span>
             <span>Enable order taking</span>
           </button>
+          {!hasOrderInstructions && (orderRefused || orderEnabled) ? (
+            <span className="chat-file-error" role="alert">
+              {orderEnabled
+                ? "Order taking is on with no instructions. Write them below so the agent knows how to take orders."
+                : "Write your order instructions below before turning order taking on."}
+            </span>
+          ) : null}
           <OrderInstructionsField agent={agent} on={orderEnabled} onPatch={onPatch} />
           <OrderAlertField agent={agent} onPatch={onPatch} />
         </div>
       ) : null}
     </ConfigSection>
   );
-  const voiceSection = agent.media ? (
-      <ConfigSection
-        icon="message"
-        id="voice-photos"
-        isOpen={openSection === "voice-photos"}
-        meta={mediaMeta(agent.media)}
-        onToggle={setOpenSection}
-        title="Voice & Photos"
-      >
-        <MediaSettings media={agent.media} onPatch={onPatch} />
-      </ConfigSection>
-  ) : null;
-
   if (cards) {
     return (
       <>
         {[
           ["kb", kbSection],
           ["tools", toolsSection],
-          ["voice", voiceSection],
         ].map(([key, section]) =>
           section ? (
             <div className="chat-card chat-files-card is-rail" key={key as string}>
@@ -4887,27 +4937,18 @@ function ConfigPanel({
             <ConfigSection
               icon="bag"
               id="orders"
+              modal
               isOpen={openSection === "orders"}
               meta={takesOrders ? "On" : "Off"}
               onToggle={setOpenSection}
               title="Take Order"
             >
               <div className="chat-order-settings">
-                <MediaToggle
-                  disabled={!orderTool}
-                  label="Enable order taking"
-                  on={takesOrders}
-                  onToggle={() => {
-                    if (!orderTool) return;
-                    onPatch((current) => {
-                      const others = (current.tools?.tool_ids ?? []).filter((id) => id !== orderTool.id);
-                      return {
-                        ...current,
-                        tools: { tool_ids: takesOrders ? others : [...others, orderTool.id] },
-                        order: { ...current.order, order_enabled: !takesOrders },
-                      };
-                    });
-                  }}
+                <OrderTakingSwitch
+                  agent={agent}
+                  onPatch={onPatch}
+                  orderTool={orderTool}
+                  takesOrders={takesOrders}
                 />
                 <OrderInstructionsField agent={agent} on={takesOrders} onPatch={onPatch} />
                 <OrderAlertField agent={agent} onPatch={onPatch} />
@@ -4943,13 +4984,9 @@ function ConfigPanel({
             </>
           ) : null}
 
-          {/* Only offered by a server that reports the section, since an older
-              one refuses it on save. */}
-          {rail ? voiceSection : null}
-
           {/* Agent Rules isn't here: it is a card under the prompt on the Agent
               tab, on desktop and phones alike (AgentRulesCard, user ask
-              2026-12-01). */}
+              2026-12-01). Voice & Photos moved into it (2026-12-02). */}
         </div>
       </div>
     </div>
@@ -4977,22 +5014,26 @@ function AgentRulesCard({
         icon="spark"
         id="behavior"
         isOpen={isOpen}
-        meta={agentRulesMeta(agent.behavior)}
+        meta={agentRulesMeta(agent.behavior, agent.media)}
         onToggle={(next) => setIsOpen(next !== null)}
         title="Agent Rules"
       >
-        <AgentRulesSettings behavior={agent.behavior} onPatch={onPatch} />
+        <AgentRulesSettings behavior={agent.behavior} media={agent.media} onPatch={onPatch} />
       </ConfigSection>
     </div>
   );
 }
 
-// The Agent Rules switches and the owner's own rules.
+// The Agent Rules switches, the voice and photo ones (once their own Voice &
+// Photos section) and the owner's own rules.
 function AgentRulesSettings({
   behavior,
+  media,
   onPatch,
 }: {
   behavior: ChatBehaviorSection;
+  // Absent from servers that predate it, so its switches are hidden there.
+  media?: ChatMediaSection;
   onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
 }) {
   const agent = { behavior };
@@ -5033,6 +5074,7 @@ function AgentRulesSettings({
                     }
                   />
                 ) : null}
+                {media ? <MediaToggles media={media} onPatch={onPatch} /> : null}
                 {agent.behavior.agent_rules !== undefined ? (
                   <label className="chat-field" style={{ gridColumn: "1 / -1" }}>
                     <span className="chat-control-label">Your rules</span>
@@ -5068,10 +5110,16 @@ function AgentRulesSettings({
   );
 }
 
-// The Agent Rules card's summary: reply length, and whether rules are set.
-function agentRulesMeta(behavior: ChatBehaviorSection) {
-  const length = behavior.short_replies ? "Short replies" : "Normal";
-  return behavior.agent_rules?.trim() ? `${length} · Rules set` : length;
+// The Agent Rules card's summary: reply length, voice and photos when on,
+// and whether rules are set.
+function agentRulesMeta(behavior: ChatBehaviorSection, media?: ChatMediaSection) {
+  const parts = [behavior.short_replies ? "Short replies" : "Normal"];
+  if (media) {
+    const on = mediaMeta(media);
+    if (on !== "Off") parts.push(on);
+  }
+  if (behavior.agent_rules?.trim()) parts.push("Rules set");
+  return parts.join(" · ");
 }
 
 function formatFileSize(bytes: number) {
@@ -5177,6 +5225,7 @@ function WebsiteCard({
       <ConfigSection
         icon="globe"
         id="website"
+        modal
         isOpen={isOpen}
         meta={reading ? "On" : "Off"}
         onToggle={onToggle}
@@ -5270,6 +5319,7 @@ function HumanInterventionCard({
       <ConfigSection
         icon="person"
         id="human-intervention"
+        modal
         isOpen={isOpen}
         meta={on ? "On" : "Off"}
         onToggle={onToggle}
@@ -5465,6 +5515,45 @@ function phoneLooksWrong(phone: string) {
 
 // The images and documents the agent can send, each with a note saying when.
 // Unlike the rest of the panel these save straight away, not with the agent.
+// Two tabs (user ask 2026-12-02): Single, one file with its own note; Multiple,
+// a set of 2 to 10 images under one note that the agent sends together.
+type FilesTab = "single" | "multiple";
+
+// A photo for a set, made smaller in the browser when it is over 1 MB or
+// wider than 2048 px: a JPEG at most 2048 px on its longest side, which is
+// about what WhatsApp sends anyway. Anything that can't be read, or doesn't
+// come out smaller, is kept as it was.
+const SET_PHOTO_SHRINK_OVER = 1024 * 1024;
+const SET_PHOTO_MAX_SIDE = 2048;
+async function shrinkSetPhoto(file: File): Promise<File> {
+  if (typeof createImageBitmap !== "function") return file;
+  let bitmap: ImageBitmap | undefined;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, SET_PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    if (file.size <= SET_PHOTO_SHRINK_OVER && scale === 1) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return file;
+    // A JPEG has no transparency: a PNG's clear parts go white, not black.
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], `${file.name.replace(/.[^.]+$/, "")}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file;
+  } finally {
+    bitmap?.close();
+  }
+}
+
+// Whether the browser says a picked file is an image a set can hold.
+const isSetImageFile = (file: File) => /^image\/(jpeg|png|webp)$/.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
+
 function AgentFilesSection({
   agentId,
   enabled,
@@ -5480,6 +5569,7 @@ function AgentFilesSection({
   onToggle: (next: ConfigSectionId | null) => void;
 }) {
   const { getToken } = useAuth();
+  const [tab, setTab] = useState<FilesTab>("single");
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<ApiAgentFile[] | null>(null);
   const [unsupported, setUnsupported] = useState(false);
@@ -5495,6 +5585,21 @@ function AgentFilesSection({
   const [editText, setEditText] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [error, setError] = useState("");
+  // The Multiple tab's picked images, each with its browser-only preview link
+  // (revoked as it is removed, and all of them when the page closes).
+  const groupInputRef = useRef<HTMLInputElement>(null);
+  const [groupImages, setGroupImages] = useState<{ file: File; url: string }[]>([]);
+  const groupUrlsRef = useRef<string[]>([]);
+  const [groupNote, setGroupNote] = useState("");
+  // While picked photos are being shrunk: how many are done of how many.
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
+  // Uploaded images, loaded once the modal is open so they can be looked at:
+  // a browser-only link per file id, all revoked when the page closes.
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  // Kept for the life of the section (never replaced, only filled).
+  const [thumbUrls] = useState(() => new Map<string, string>());
+  const [thumbLoading] = useState(() => new Set<string>());
+  const [viewing, setViewing] = useState<{ files: ApiAgentFile[]; index: number; host: Element } | null>(null);
 
   useEffect(() => {
     let stale = false;
@@ -5517,9 +5622,30 @@ function AgentFilesSection({
   useEffect(
     () => () => {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      for (const url of groupUrlsRef.current) URL.revokeObjectURL(url);
+      for (const url of thumbUrls.values()) URL.revokeObjectURL(url);
     },
-    []
+    [thumbUrls]
   );
+
+  useEffect(() => {
+    if (!isOpen || !files) return;
+    for (const file of files) {
+      if (!file.mime_type.startsWith("image/")) continue;
+      if (thumbUrls.has(file.id) || thumbLoading.has(file.id)) continue;
+      thumbLoading.add(file.id);
+      fetchAgentFileBlob(agentId, file.id, getToken)
+        .then((blob) => {
+          const url = URL.createObjectURL(blob);
+          thumbUrls.set(file.id, url);
+          setThumbs((current) => ({ ...current, [file.id]: url }));
+        })
+        .catch(() => {
+          // Left as a blank tile; reopening the modal tries again.
+        })
+        .finally(() => thumbLoading.delete(file.id));
+    }
+  }, [agentId, files, getToken, isOpen, thumbLoading, thumbUrls]);
 
   if (unsupported) return null;
 
@@ -5564,6 +5690,89 @@ function AgentFilesSection({
     }
   };
 
+  const held = files?.length ?? 0;
+  const atLimit = held >= AGENT_FILES_MAX;
+
+  const keepGroupImages = (next: { file: File; url: string }[]) => {
+    groupUrlsRef.current = next.map((image) => image.url);
+    setGroupImages(next);
+  };
+
+  // Adds the chosen images to the set, refusing what can't go in it.
+  // Shrinks one photo at a time: fifty full-size decodes at once could run
+  // the browser out of memory.
+  const onPickGroup = async (picked: File[]) => {
+    setError("");
+    if (!picked.length) return;
+    const room = Math.min(AGENT_SET_MAX, AGENT_FILES_MAX - held) - groupImages.length;
+    const next = [...groupImages];
+    let bytes = groupImages.reduce((sum, image) => sum + image.file.size, 0);
+    const problems: string[] = [];
+    setPreparing({ done: 0, total: picked.length });
+    for (const [index, original] of picked.entries()) {
+      setPreparing({ done: index, total: picked.length });
+      if (!isSetImageFile(original)) {
+        problems.push(`${original.name} isn't a jpg, png or webp image.`);
+        continue;
+      }
+      if (next.length - groupImages.length >= room) {
+        problems.push(
+          AGENT_FILES_MAX - held < AGENT_SET_MAX
+            ? `This agent has room for ${Math.max(0, AGENT_FILES_MAX - held)} more files.`
+            : `A set holds up to ${AGENT_SET_MAX} images.`
+        );
+        continue;
+      }
+      const file = await shrinkSetPhoto(original);
+      if (file.size > AGENT_FILE_MAX_BYTES)
+        problems.push(`${original.name} is larger than ${AGENT_FILE_MAX_BYTES / (1024 * 1024)} MB.`);
+      else if (bytes + file.size > AGENT_SET_MAX_BYTES)
+        problems.push(`A set can be at most ${AGENT_SET_MAX_BYTES / (1024 * 1024)} MB in all.`);
+      else {
+        bytes += file.size;
+        next.push({ file, url: URL.createObjectURL(file) });
+      }
+    }
+    setPreparing(null);
+    keepGroupImages(next);
+    if (problems.length) setError(Array.from(new Set(problems)).join(" "));
+  };
+
+  const removeGroupImage = (url: string) => {
+    URL.revokeObjectURL(url);
+    keepGroupImages(groupImages.filter((image) => image.url !== url));
+    setError("");
+  };
+
+  const cancelGroup = () => {
+    for (const image of groupImages) URL.revokeObjectURL(image.url);
+    keepGroupImages([]);
+    setGroupNote("");
+    setError("");
+  };
+
+  const uploadGroup = async () => {
+    if (groupImages.length < AGENT_SET_MIN || !groupNote.trim()) return;
+    setIsUploading(true);
+    setError("");
+    try {
+      const added = await uploadAgentFileSet(
+        agentId,
+        groupImages.map((image) => image.file),
+        groupNote.trim(),
+        getToken
+      );
+      setFiles((current) => [...(current ?? []), ...added]);
+      for (const image of groupImages) URL.revokeObjectURL(image.url);
+      keepGroupImages([]);
+      setGroupNote("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The images could not be uploaded.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const startEdit = (file: ApiAgentFile) => {
     setError("");
     setConfirmingId(null);
@@ -5571,13 +5780,23 @@ function AgentFilesSection({
     setEditText(file.description);
   };
 
+  // A set has one note: the server gives it to every image of the set, and so
+  // does the list here.
   const saveEdit = async (fileId: string) => {
     if (!editText.trim()) return;
     setIsSavingEdit(true);
     setError("");
     try {
       const saved = await updateAgentFile(agentId, fileId, editText.trim(), getToken);
-      setFiles((current) => (current ?? []).map((file) => (file.id === fileId ? saved : file)));
+      setFiles((current) =>
+        (current ?? []).map((file) =>
+          file.id === fileId
+            ? saved
+            : saved.group_id && file.group_id === saved.group_id
+              ? { ...file, description: saved.description }
+              : file
+        )
+      );
       setEditingId(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The note could not be saved.");
@@ -5586,28 +5805,486 @@ function AgentFilesSection({
     }
   };
 
+  // Whether it was deleted.
   const remove = async (fileId: string) => {
     setError("");
     try {
       await deleteAgentFile(agentId, fileId, getToken);
       setFiles((current) => (current ?? []).filter((file) => file.id !== fileId));
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "The file could not be deleted.");
+      return false;
     } finally {
       setConfirmingId(null);
     }
   };
 
-  const atLimit = (files?.length ?? 0) >= AGENT_FILES_MAX;
+  // One image out of a set, while the set is being edited. The set is edited
+  // through its first image, so when that one goes the next takes over and the
+  // set stays open for editing.
+  const removeSetImage = async (image: ApiAgentFile, group: ApiAgentFile[]) => {
+    const next = group.find((file) => file.id !== image.id);
+    if ((await remove(image.id)) && editingId === image.id && next) setEditingId(next.id);
+  };
+
+  const removeGroup = async (groupId: string) => {
+    setError("");
+    try {
+      await deleteAgentFileSet(agentId, groupId, getToken);
+      setFiles((current) => (current ?? []).filter((file) => file.group_id !== groupId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The images could not be deleted.");
+    } finally {
+      setConfirmingId(null);
+    }
+  };
+
+  const singles = (files ?? []).filter((file) => !file.group_id);
+  const groups: ApiAgentFile[][] = [];
+  for (const file of files ?? []) {
+    if (!file.group_id) continue;
+    const group = groups.find((entry) => entry[0].group_id === file.group_id);
+    if (group) group.push(file);
+    else groups.push([file]);
+  }
+
+  // One row of either list: its name, edit and delete, and its note. A set is
+  // edited through its first image and deleted whole.
+  const entryRow = ({
+    deleteLabel,
+    first,
+    label,
+    onDelete,
+    rowKey,
+    sizeBytes,
+    names,
+    images,
+    isSet = false,
+  }: {
+    deleteLabel: string;
+    first: ApiAgentFile;
+    label: string;
+    onDelete: () => void;
+    rowKey: string;
+    sizeBytes: number;
+    names?: string;
+    // The row's uploaded images, shown small in a row that scrolls sideways;
+    // each opens the viewer.
+    images?: ApiAgentFile[];
+    // A set: while it is being edited, each image gets an X to delete just it.
+    isSet?: boolean;
+  }) => {
+    const editing = editingId === first.id;
+    const removingImages = isSet && editing;
+    const thumbStrip = images?.length ? (
+      <span
+        className={`chat-file-thumbs${images.length === 1 ? " is-one" : ""}${removingImages ? " is-editing" : ""}`}
+      >
+        {images.map((image, index) => (
+          <span className="chat-file-thumb-wrap" key={image.id}>
+            <button
+              aria-label={`View ${image.file_name}`}
+              className="chat-file-thumb"
+              onClick={(event) =>
+                setViewing({
+                  files: images,
+                  index,
+                  host: event.currentTarget.closest(".chat-shell") ?? document.body,
+                })
+              }
+              title={image.file_name}
+              type="button"
+            >
+              {thumbs[image.id] ? (
+                <Image alt={image.file_name} height={64} src={thumbs[image.id]} unoptimized width={64} />
+              ) : null}
+            </button>
+            {removingImages ? (
+              confirmingId === `image-${image.id}` ? (
+                <button
+                  aria-label={`Delete ${image.file_name} from this set`}
+                  className="chat-file-thumb-confirm"
+                  onClick={() => void removeSetImage(image, images)}
+                  onMouseLeave={() => setConfirmingId(null)}
+                  type="button"
+                >
+                  Delete
+                </button>
+              ) : (
+                <button
+                  aria-label={`Remove ${image.file_name} from this set`}
+                  className="chat-file-preview-remove chat-file-thumb-remove"
+                  onClick={() => setConfirmingId(`image-${image.id}`)}
+                  title="Remove this image"
+                  type="button"
+                >
+                  <Icon name="x" size={11} sw={2.8} />
+                </button>
+              )
+            ) : null}
+          </span>
+        ))}
+      </span>
+    ) : null;
+    return (
+    <li className="chat-file" key={rowKey}>
+      <span className="chat-file-name" title={names ?? label}>
+        {label} <span className="chat-file-size">· {formatFileSize(sizeBytes)}</span>
+        {names ? <span className="chat-file-set-names">{names}</span> : null}
+      </span>
+      {confirmingId === rowKey ? (
+        <span className="chat-file-actions">
+          <button className="chat-btn chat-btn-danger chat-btn-sm" onClick={onDelete} type="button">
+            Delete
+          </button>
+          <button className="chat-btn chat-btn-secondary chat-btn-sm" onClick={() => setConfirmingId(null)} type="button">
+            Keep
+          </button>
+        </span>
+      ) : (
+        <span className="chat-file-actions">
+          {editing ? null : (
+            <button
+              aria-label={isSet ? `Edit these ${label}` : `Edit the note for ${label}`}
+              className="chat-btn chat-btn-secondary chat-btn-sm"
+              onClick={() => startEdit(first)}
+              title={isSet ? "Edit the note or remove images" : "Edit note"}
+              type="button"
+            >
+              <Icon name="pencil" size={13} sw={2.2} />
+            </button>
+          )}
+          <button
+            aria-label={deleteLabel}
+            className="chat-btn chat-btn-secondary chat-btn-sm"
+            onClick={() => {
+              setEditingId(null);
+              setConfirmingId(rowKey);
+            }}
+            type="button"
+          >
+            <Icon name="trash" size={13} sw={2.2} />
+          </button>
+        </span>
+      )}
+      {thumbStrip}
+      {editing ? (
+        <div className="chat-file-edit">
+          {removingImages ? (
+            <span className="chat-field-hint">
+              Press ✕ on an image, then Delete, to take it out of this set. That happens straight away.
+            </span>
+          ) : null}
+          <ExpandableTextarea
+            aria-label={`When should the agent send ${label}?`}
+            autoFocus
+            hint="Press Save to keep the new description."
+            maxLength={AGENT_FILE_DESCRIPTION_MAX}
+            minHeight={76}
+            onValueChange={setEditText}
+            title={`When should the agent send ${label}?`}
+            value={editText}
+          />
+          <span className="chat-file-actions">
+            <button
+              className="chat-btn chat-btn-primary chat-btn-sm"
+              disabled={isSavingEdit || !editText.trim()}
+              onClick={() => void saveEdit(first.id)}
+              type="button"
+            >
+              {isSavingEdit ? "Saving..." : "Save"}
+            </button>
+            <button
+              className="chat-btn chat-btn-secondary chat-btn-sm"
+              disabled={isSavingEdit}
+              onClick={() => setEditingId(null)}
+              type="button"
+            >
+              Cancel
+            </button>
+          </span>
+        </div>
+      ) : (
+        <span className="chat-file-description">{first.description}</span>
+      )}
+    </li>
+    );
+  };
+
+  const switchTab = (next: FilesTab) => {
+    setTab(next);
+    setEditingId(null);
+    setConfirmingId(null);
+    setError("");
+  };
+
+  const tabs = (
+    <div aria-label="What to upload" className="chat-files-tabs" role="tablist">
+      {(
+        [
+          ["single", "Single"],
+          ["multiple", "Multiple"],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          aria-selected={tab === id}
+          className={`chat-files-tab${tab === id ? " is-active" : ""}`}
+          key={id}
+          onClick={() => switchTab(id)}
+          role="tab"
+          type="button"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const singleTab = (
+    <>
+      {singles.length ? (
+        <ul className="chat-file-list">
+          {singles.map((file) =>
+            entryRow({
+              deleteLabel: `Delete ${file.file_name}`,
+              first: file,
+              images: file.mime_type.startsWith("image/") ? [file] : undefined,
+              label: file.file_name,
+              onDelete: () => void remove(file.id),
+              rowKey: file.id,
+              sizeBytes: file.size_bytes,
+            })
+          )}
+        </ul>
+      ) : null}
+
+      <input
+        accept={AGENT_FILE_ACCEPT}
+        aria-label="Choose an image or file"
+        hidden
+        onChange={(event) => {
+          onPick(event.target.files?.[0]);
+          // So choosing the same file again still fires a change.
+          event.target.value = "";
+        }}
+        ref={inputRef}
+        type="file"
+      />
+
+      {picked ? (
+        <div className="chat-file-form">
+          {previewUrl ? (
+            <span className="chat-file-preview-wrap">
+              <Image
+                alt={`Preview of ${picked.name}`}
+                className="chat-file-preview"
+                height={200}
+                src={previewUrl}
+                unoptimized
+                width={320}
+              />
+              <button
+                aria-label={`Remove ${picked.name}`}
+                className="chat-file-preview-remove"
+                disabled={isUploading}
+                onClick={cancel}
+                title="Remove image"
+                type="button"
+              >
+                <Icon name="x" size={14} sw={2.6} />
+              </button>
+            </span>
+          ) : null}
+          <span className="chat-file-picked">
+            {picked.name} <span className="chat-file-size">· {formatFileSize(picked.size)}</span>
+          </span>
+          <label className="chat-field">
+            <span className="chat-control-label">When should the agent send this?</span>
+            <ExpandableTextarea
+              hint="Press Upload to add the file with this description."
+              maxLength={AGENT_FILE_DESCRIPTION_MAX}
+              minHeight={76}
+              onValueChange={setDescription}
+              placeholder="When someone asks for the menu or the prices."
+              title="When should the agent send this?"
+              value={description}
+            />
+          </label>
+          <div className="chat-file-actions">
+            <button
+              className="chat-btn chat-btn-primary chat-btn-sm"
+              disabled={isUploading || !description.trim()}
+              onClick={() => void upload()}
+              type="button"
+            >
+              {isUploading ? "Uploading..." : "Upload"}
+            </button>
+            <button className="chat-btn chat-btn-secondary chat-btn-sm" disabled={isUploading} onClick={cancel} type="button">
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="chat-file-actions">
+          <button
+            className="chat-btn chat-btn-secondary chat-btn-sm"
+            disabled={atLimit}
+            onClick={() => inputRef.current?.click()}
+            type="button"
+          >
+            <Icon name="plus" size={13} sw={2.4} />
+            Upload image or file
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const canAddToGroup = groupImages.length < Math.min(AGENT_SET_MAX, AGENT_FILES_MAX - held);
+  const multipleTab = (
+    <>
+      {groups.length ? (
+        <ul className="chat-file-list">
+          {groups.map((group) =>
+            entryRow({
+              deleteLabel: `Delete ${group.length === 1 ? "this image" : `these ${group.length} images`}`,
+              first: group[0],
+              images: group,
+              isSet: true,
+              label: group.length === 1 ? "1 image" : `${group.length} images`,
+              names: group.map((file) => file.file_name).join(", "),
+              onDelete: () => void removeGroup(group[0].group_id!),
+              rowKey: `set-${group[0].group_id}`,
+              sizeBytes: group.reduce((sum, file) => sum + file.size_bytes, 0),
+            })
+          )}
+        </ul>
+      ) : null}
+
+      <input
+        accept={AGENT_SET_ACCEPT}
+        aria-label="Choose images"
+        hidden
+        multiple
+        onChange={(event) => {
+          // Copied first: clearing the input (so the same files can be picked
+          // again) empties the live list.
+          const picked = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          void onPickGroup(picked);
+        }}
+        ref={groupInputRef}
+        type="file"
+      />
+
+      {groupImages.length ? (
+        <div className="chat-file-form">
+          <div className="chat-file-grid">
+            {groupImages.map((image) => (
+              <span className="chat-file-preview-wrap chat-file-grid-item" key={image.url}>
+                <Image
+                  alt={`Preview of ${image.file.name}`}
+                  className="chat-file-grid-image"
+                  height={96}
+                  src={image.url}
+                  unoptimized
+                  width={96}
+                />
+                <button
+                  aria-label={`Remove ${image.file.name}`}
+                  className="chat-file-preview-remove"
+                  disabled={isUploading}
+                  onClick={() => removeGroupImage(image.url)}
+                  title="Remove image"
+                  type="button"
+                >
+                  <Icon name="x" size={12} sw={2.6} />
+                </button>
+              </span>
+            ))}
+            {canAddToGroup ? (
+              <button
+                aria-label="Add more images"
+                className="chat-file-grid-add"
+                disabled={isUploading || !!preparing}
+                onClick={() => groupInputRef.current?.click()}
+                title="Add more images"
+                type="button"
+              >
+                <Icon name="plus" size={18} sw={2.4} />
+              </button>
+            ) : null}
+          </div>
+          {preparing ? (
+            <span className="chat-field-hint" role="status">
+              Preparing photos {preparing.done + 1} of {preparing.total}…
+            </span>
+          ) : null}
+          <span className="chat-file-picked">
+            {groupImages.length} of {AGENT_SET_MAX} images{" "}
+            <span className="chat-file-size">
+              · {formatFileSize(groupImages.reduce((sum, image) => sum + image.file.size, 0))}
+            </span>
+          </span>
+          <label className="chat-field">
+            <span className="chat-control-label">When should the agent send these images?</span>
+            <ExpandableTextarea
+              hint="Press Upload to add the images with this description."
+              maxLength={AGENT_FILE_DESCRIPTION_MAX}
+              minHeight={76}
+              onValueChange={setGroupNote}
+              placeholder="When someone asks to see the guitars."
+              title="When should the agent send these images?"
+              value={groupNote}
+            />
+          </label>
+          <div className="chat-file-actions">
+            <button
+              className="chat-btn chat-btn-primary chat-btn-sm"
+              disabled={isUploading || !!preparing || groupImages.length < AGENT_SET_MIN || !groupNote.trim()}
+              onClick={() => void uploadGroup()}
+              type="button"
+            >
+              {isUploading ? "Uploading..." : `Upload ${groupImages.length} images`}
+            </button>
+            <button
+              className="chat-btn chat-btn-secondary chat-btn-sm"
+              disabled={isUploading}
+              onClick={cancelGroup}
+              type="button"
+            >
+              Cancel
+            </button>
+          </div>
+          {groupImages.length < AGENT_SET_MIN ? (
+            <span className="chat-field-hint">Add at least {AGENT_SET_MIN} images, or use the Single tab for one.</span>
+          ) : null}
+        </div>
+      ) : (
+        <div className="chat-file-actions">
+          <button
+            className="chat-btn chat-btn-secondary chat-btn-sm"
+            disabled={!!preparing || AGENT_FILES_MAX - held < AGENT_SET_MIN}
+            onClick={() => groupInputRef.current?.click()}
+            type="button"
+          >
+            <Icon name="plus" size={13} sw={2.4} />
+            {preparing ? `Preparing photos ${preparing.done + 1} of ${preparing.total}…` : "Choose images"}
+          </button>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <ConfigSection
+      headerExtra={tabs}
       icon="paperclip"
       id="files"
       isOpen={isOpen}
-      meta={
-        enabled === false ? "Off" : files === null ? "" : files.length ? `${files.length} uploaded` : "None"
-      }
+      meta={enabled === false ? "Off" : files === null ? "" : files.length ? `${files.length} uploaded` : "None"}
+      modal
       onToggle={onToggle}
       title="Images & Files"
     >
@@ -5624,159 +6301,8 @@ function AgentFilesSection({
             onToggle={() => onEnabledChange(!enabled)}
           />
         ) : null}
-        {files?.length ? (
-          <ul className="chat-file-list">
-            {files.map((file) => (
-              <li className="chat-file" key={file.id}>
-                <span className="chat-file-name" title={file.file_name}>
-                  {file.file_name} <span className="chat-file-size">· {formatFileSize(file.size_bytes)}</span>
-                </span>
-                {confirmingId === file.id ? (
-                  <span className="chat-file-actions">
-                    <button className="chat-btn chat-btn-danger chat-btn-sm" onClick={() => void remove(file.id)} type="button">
-                      Delete
-                    </button>
-                    <button className="chat-btn chat-btn-secondary chat-btn-sm" onClick={() => setConfirmingId(null)} type="button">
-                      Keep
-                    </button>
-                  </span>
-                ) : (
-                  <span className="chat-file-actions">
-                    {editingId === file.id ? null : (
-                      <button
-                        aria-label={`Edit the note for ${file.file_name}`}
-                        className="chat-btn chat-btn-secondary chat-btn-sm"
-                        onClick={() => startEdit(file)}
-                        title="Edit note"
-                        type="button"
-                      >
-                        <Icon name="pencil" size={13} sw={2.2} />
-                      </button>
-                    )}
-                    <button
-                      aria-label={`Delete ${file.file_name}`}
-                      className="chat-btn chat-btn-secondary chat-btn-sm"
-                      onClick={() => {
-                        setEditingId(null);
-                        setConfirmingId(file.id);
-                      }}
-                      type="button"
-                    >
-                      <Icon name="trash" size={13} sw={2.2} />
-                    </button>
-                  </span>
-                )}
-                {editingId === file.id ? (
-                  <div className="chat-file-edit">
-                    <ExpandableTextarea
-                      aria-label={`When should the agent send ${file.file_name}?`}
-                      autoFocus
-                      hint="Press Save to keep the new description."
-                      maxLength={AGENT_FILE_DESCRIPTION_MAX}
-                      minHeight={76}
-                      onValueChange={setEditText}
-                      title={`When should the agent send ${file.file_name}?`}
-                      value={editText}
-                    />
-                    <span className="chat-file-actions">
-                      <button
-                        className="chat-btn chat-btn-primary chat-btn-sm"
-                        disabled={isSavingEdit || !editText.trim()}
-                        onClick={() => void saveEdit(file.id)}
-                        type="button"
-                      >
-                        {isSavingEdit ? "Saving..." : "Save"}
-                      </button>
-                      <button
-                        className="chat-btn chat-btn-secondary chat-btn-sm"
-                        disabled={isSavingEdit}
-                        onClick={() => setEditingId(null)}
-                        type="button"
-                      >
-                        Cancel
-                      </button>
-                    </span>
-                  </div>
-                ) : (
-                  <span className="chat-file-description">{file.description}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : null}
 
-        <input
-          accept={AGENT_FILE_ACCEPT}
-          aria-label="Choose an image or file"
-          hidden
-          onChange={(event) => {
-            onPick(event.target.files?.[0]);
-            // So choosing the same file again still fires a change.
-            event.target.value = "";
-          }}
-          ref={inputRef}
-          type="file"
-        />
-
-        {picked ? (
-          <div className="chat-file-form">
-            {previewUrl ? (
-              <Image
-                alt={`Preview of ${picked.name}`}
-                className="chat-file-preview"
-                height={200}
-                src={previewUrl}
-                unoptimized
-                width={320}
-              />
-            ) : null}
-            <span className="chat-file-picked">
-              {picked.name} <span className="chat-file-size">· {formatFileSize(picked.size)}</span>
-            </span>
-            <label className="chat-field">
-              <span className="chat-control-label">When should the agent send this?</span>
-              <ExpandableTextarea
-                hint="Press Upload to add the file with this description."
-                maxLength={AGENT_FILE_DESCRIPTION_MAX}
-                minHeight={76}
-                onValueChange={setDescription}
-                placeholder="When someone asks for the menu or the prices."
-                title="When should the agent send this?"
-                value={description}
-              />
-            </label>
-            <div className="chat-file-actions">
-              <button
-                className="chat-btn chat-btn-primary chat-btn-sm"
-                disabled={isUploading || !description.trim()}
-                onClick={() => void upload()}
-                type="button"
-              >
-                {isUploading ? "Uploading..." : "Upload"}
-              </button>
-              <button
-                className="chat-btn chat-btn-secondary chat-btn-sm"
-                disabled={isUploading}
-                onClick={cancel}
-                type="button"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="chat-file-actions">
-            <button
-              className="chat-btn chat-btn-secondary chat-btn-sm"
-              disabled={atLimit}
-              onClick={() => inputRef.current?.click()}
-              type="button"
-            >
-              <Icon name="plus" size={13} sw={2.4} />
-              Upload image or file
-            </button>
-          </div>
-        )}
+        {tab === "single" ? singleTab : multipleTab}
 
         {error ? (
           <span className="chat-file-error" role="alert">
@@ -5786,10 +6312,167 @@ function AgentFilesSection({
         <span className="chat-field-hint">
           {atLimit
             ? `An agent can hold ${AGENT_FILES_MAX} files. Delete one to add another.`
-            : "The agent sends a file on WhatsApp when the chat matches your note. Images, PDF, Word, Excel, PowerPoint or text, up to 10 MB. No videos."}
+            : tab === "single"
+              ? "The agent sends a file on WhatsApp when the chat matches your note. Images, PDF, Word, Excel, PowerPoint or text, up to 10 MB. No videos."
+              : `Pick ${AGENT_SET_MIN} to ${AGENT_SET_MAX} images (jpg, png or webp) and write one note. When the chat matches it, the agent sends all of them together. Each image counts as one of the agent's ${AGENT_FILES_MAX} files.`}
         </span>
+        {viewing && isOpen
+          ? createPortal(
+              <AgentFileViewer
+                files={viewing.files}
+                index={viewing.index}
+                onClose={() => setViewing(null)}
+                onIndex={(index) => setViewing((current) => (current ? { ...current, index } : current))}
+                urls={thumbs}
+              />,
+              viewing.host
+            )
+          : null}
       </div>
     </ConfigSection>
+  );
+}
+
+// An uploaded image opened large, with previous and next for a set. Escape
+// closes only this, not the Images & Files modal under it.
+function AgentFileViewer({
+  files,
+  index,
+  onClose,
+  onIndex,
+  urls,
+}: {
+  files: ApiAgentFile[];
+  index: number;
+  onClose: () => void;
+  onIndex: (index: number) => void;
+  urls: Record<string, string>;
+}) {
+  const count = files.length;
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+      else if (event.key === "ArrowLeft" && count > 1) onIndex((index - 1 + count) % count);
+      else if (event.key === "ArrowRight" && count > 1) onIndex((index + 1) % count);
+      else return;
+      event.stopPropagation();
+      event.preventDefault();
+    }
+    // Capture, so the modal's own Escape handler never sees it.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [count, index, onClose, onIndex]);
+
+  const file = files[index];
+  if (!file) return null;
+  const url = urls[file.id];
+  return (
+    <div
+      className="chat-confirm-overlay chat-file-viewer"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div aria-label={file.file_name} aria-modal="true" className="chat-file-viewer-box" role="dialog">
+        <div className="chat-file-viewer-head">
+          <span className="chat-file-viewer-name" title={file.file_name}>
+            {file.file_name}
+          </span>
+          {count > 1 ? (
+            <span className="chat-file-size">
+              {index + 1} / {count}
+            </span>
+          ) : null}
+          <button aria-label="Close" className="chat-config-drawer-close" onClick={onClose} type="button">
+            <Icon name="x" size={16} sw={2.2} />
+          </button>
+        </div>
+        <div className="chat-file-viewer-stage">
+          {url ? (
+            <Image alt={file.file_name} className="chat-file-viewer-image" height={800} src={url} unoptimized width={800} />
+          ) : (
+            <span className="chat-file-size">Loading…</span>
+          )}
+          {count > 1 ? (
+            <>
+              <button
+                aria-label="Previous image"
+                className="chat-file-viewer-nav is-prev"
+                onClick={() => onIndex((index - 1 + count) % count)}
+                type="button"
+              >
+                <Icon name="chevron" size={18} sw={2.4} />
+              </button>
+              <button
+                aria-label="Next image"
+                className="chat-file-viewer-nav is-next"
+                onClick={() => onIndex((index + 1) % count)}
+                type="button"
+              >
+                <Icon name="chevron" size={18} sw={2.4} />
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Under the Take Order switch: what happens to photos a customer sends.
+const ORDER_PHOTOS_HINT =
+  "Photos the customer sends in the chat are saved with their order, and you see them on the Orders page.";
+
+// The Take Order switch, one for the desktop panel and the phone card. Order
+// taking can't be turned on with no instructions (user ask 2026-12-02): the
+// switch stays off and says why, until something is written below.
+function OrderTakingSwitch({
+  agent,
+  onPatch,
+  orderTool,
+  takesOrders,
+}: {
+  agent: ApiChatAgent;
+  onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
+  orderTool?: ApiTool;
+  takesOrders: boolean;
+}) {
+  const [refused, setRefused] = useState(false);
+  const hasInstructions = Boolean(agent.order?.order_instructions?.trim());
+  let error = "";
+  if (!hasInstructions && refused) error = "Write your order instructions below before turning order taking on.";
+  else if (!hasInstructions && takesOrders)
+    error = "Order taking is on with no instructions. Write them below so the agent knows how to take orders.";
+  return (
+    <>
+      <MediaToggle
+        disabled={!orderTool}
+        hint={ORDER_PHOTOS_HINT}
+        label="Enable order taking"
+        on={takesOrders}
+        onToggle={() => {
+          if (!orderTool) return;
+          if (!takesOrders && !hasInstructions) {
+            setRefused(true);
+            return;
+          }
+          setRefused(false);
+          onPatch((current) => {
+            const others = (current.tools?.tool_ids ?? []).filter((id) => id !== orderTool.id);
+            return {
+              ...current,
+              tools: { tool_ids: takesOrders ? others : [...others, orderTool.id] },
+              order: { ...current.order, order_enabled: !takesOrders },
+            };
+          });
+        }}
+      />
+      {error ? (
+        <span className="chat-file-error" role="alert">
+          {error}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -5974,7 +6657,7 @@ function OrderAlertField({
   );
 }
 
-function MediaSettings({
+function MediaToggles({
   media,
   onPatch,
 }: {
@@ -5982,7 +6665,7 @@ function MediaSettings({
   onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
 }) {
   return (
-    <div className="chat-media-settings">
+    <>
       <MediaToggle
         hint="Voice messages are turned into text and the agent replies in text. Off: voice messages go unanswered."
         label="Reply to voice messages"
@@ -6011,7 +6694,7 @@ function MediaSettings({
           }))
         }
       />
-    </div>
+    </>
   );
 }
 
@@ -6058,22 +6741,38 @@ const ConfigDrawerContext = createContext(false);
 
 function ConfigSection({
   children,
+  headerExtra,
   icon,
   id,
   isOpen,
   meta,
+  modal = false,
   onToggle,
   title,
 }: {
   children: ReactNode;
+  // Shown in the drawer or modal's header, before the close button.
+  headerExtra?: ReactNode;
   icon: IconName;
   id: ConfigSectionId;
   isOpen: boolean;
   meta: ReactNode;
+  // Opens in a modal in the middle of the screen instead of in place or in the
+  // side drawer.
+  modal?: boolean;
   onToggle: (next: ConfigSectionId | null) => void;
   title: string;
 }) {
-  const asDrawer = useContext(ConfigDrawerContext);
+  const asDrawer = useContext(ConfigDrawerContext) || modal;
+  // Where the modal is drawn: the page shell, outside the rail or card the row
+  // sits in so nothing there can clip it. The shell carries the theme (colours,
+  // green accent, icon styles), so it is found from the row itself whenever the
+  // row is on the page, not from a click: a modal that opens on its own (the
+  // page remembering it was open) gets it too. No shell: drawn in place.
+  const [modalHost, setModalHost] = useState<Element | null>(null);
+  const rowRef = useCallback((node: HTMLDivElement | null) => {
+    if (node) setModalHost(node.closest(".chat-shell"));
+  }, []);
   useEffect(() => {
     if (!asDrawer || !isOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -6084,8 +6783,44 @@ function ConfigSection({
   }, [asDrawer, isOpen, onToggle]);
 
   if (asDrawer) {
+    const panel = (
+      <>
+        <button
+          aria-label={`Close ${title}`}
+          className="chat-config-backdrop"
+          onClick={() => onToggle(null)}
+          type="button"
+        />
+        <aside
+          aria-label={title}
+          aria-modal="true"
+          className={`chat-config-drawer${modal ? " is-modal" : ""}`}
+          role="dialog"
+        >
+          <div className="chat-config-drawer-head">
+            <span className="chat-accordion-icon">
+              <Icon name={icon} size={16} />
+            </span>
+            <div className="chat-config-drawer-heading">
+              <h2 className="chat-config-drawer-title">{title}</h2>
+              <span className="chat-config-drawer-meta">{meta}</span>
+            </div>
+            {headerExtra}
+            <button
+              aria-label="Close"
+              className="chat-config-drawer-close"
+              onClick={() => onToggle(null)}
+              type="button"
+            >
+              <Icon name="x" size={16} sw={2.2} />
+            </button>
+          </div>
+          <div className="chat-config-drawer-body">{children}</div>
+        </aside>
+      </>
+    );
     return (
-      <div className="chat-accordion-item chat-config-item">
+      <div className="chat-accordion-item chat-config-item" ref={modal ? rowRef : undefined}>
         <button
           aria-expanded={isOpen}
           aria-haspopup="dialog"
@@ -6102,36 +6837,7 @@ function ConfigSection({
             <Icon name="chevron" size={16} sw={2.4} />
           </span>
         </button>
-        {isOpen ? (
-          <>
-            <button
-              aria-label={`Close ${title}`}
-              className="chat-config-backdrop"
-              onClick={() => onToggle(null)}
-              type="button"
-            />
-            <aside aria-label={title} aria-modal="true" className="chat-config-drawer" role="dialog">
-              <div className="chat-config-drawer-head">
-                <span className="chat-accordion-icon">
-                  <Icon name={icon} size={16} />
-                </span>
-                <div className="chat-config-drawer-heading">
-                  <h2 className="chat-config-drawer-title">{title}</h2>
-                  <span className="chat-config-drawer-meta">{meta}</span>
-                </div>
-                <button
-                  aria-label="Close"
-                  className="chat-config-drawer-close"
-                  onClick={() => onToggle(null)}
-                  type="button"
-                >
-                  <Icon name="x" size={16} sw={2.2} />
-                </button>
-              </div>
-              <div className="chat-config-drawer-body">{children}</div>
-            </aside>
-          </>
-        ) : null}
+        {isOpen ? (modal && modalHost ? createPortal(panel, modalHost) : panel) : null}
       </div>
     );
   }

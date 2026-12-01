@@ -16,6 +16,10 @@ export const orderStatuses: { id: OrderStatus; label: string; accent: string }[]
 
 export type ApiOrderItem = { name: string; quantity?: number; note?: string };
 
+// A photo the customer sent in the chat with their order. The bytes come
+// from fetchOrderPhoto.
+export type ApiOrderPhoto = { id: string; mime_type: string; size_bytes: number; created_at: string };
+
 export type ApiOrder = {
   id: string;
   order_number: number;
@@ -34,6 +38,8 @@ export type ApiOrder = {
   // Null once the agent has been deleted; the order stays.
   agent_name: string | null;
   conversation_id: string | null;
+  // Absent from older servers.
+  photos?: ApiOrderPhoto[];
   created_at: string;
   updated_at: string;
 };
@@ -173,6 +179,18 @@ export async function deleteOrder(id: string, getToken: AuthTokenGetter): Promis
 // fetch rather than a link because the route needs the Clerk token.
 export async function exportOrders(filters: OrderFilters, getToken: AuthTokenGetter): Promise<Blob> {
   const response = await send(`${dashboardPath}/export?${filterParams(filters).toString()}`, undefined, getToken);
+  if (!response.ok) throw new OrderError(`Request failed (${response.status})`, response.status);
+  return response.blob();
+}
+
+// One photo of an order, for the page to show. Through fetch rather than an
+// <img> link because the route needs the Clerk token.
+export async function fetchOrderPhoto(orderId: string, photoId: string, getToken: AuthTokenGetter): Promise<Blob> {
+  const response = await send(
+    `${dashboardPath}/${encodeURIComponent(orderId)}/photos/${encodeURIComponent(photoId)}`,
+    undefined,
+    getToken
+  );
   if (!response.ok) throw new OrderError(`Request failed (${response.status})`, response.status);
   return response.blob();
 }

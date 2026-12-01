@@ -2,21 +2,27 @@
 
 import { PaneListSkeleton } from "@/components/ui/Skeleton";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import {
   ArrowLeft,
   ChevronRight,
   Copy,
+  ChevronLeft,
   Download,
+  ImageIcon,
   MessageSquare,
   Search,
   ShoppingBag,
   SlidersHorizontal,
   Trash2,
+  X,
 } from "lucide-react";
 import { listDashboardChatAgents } from "@/lib/chatAgents";
 import {
+  fetchOrderPhoto,
+  type ApiOrderPhoto,
   deleteOrder,
   exportOrders,
   getOrdersVersion,
@@ -374,6 +380,12 @@ export default function OrdersTab({
                   <span className="tools-cell-body">
                     <span className="tools-pane-item-name notranslate">
                       #{order.order_number} · {order.customer_name || "No name"}
+                      {order.photos?.length ? (
+                        <span className="orders-photo-count" title={`${order.photos.length} photo${order.photos.length === 1 ? "" : "s"}`}>
+                          <ImageIcon size={12} strokeWidth={2} />
+                          {order.photos.length}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="tools-pane-item-sub notranslate">
                       {orderSummary(order) || order.phone || "—"} · {dateFormatter.format(new Date(order.created_at))}
@@ -617,6 +629,13 @@ function OrderDetail({
           </div>
         ) : null}
 
+        {order.photos?.length ? (
+          <div className="tools-field">
+            <span className="tools-field-label">Photos from the customer</span>
+            <OrderPhotos orderId={order.id} photos={order.photos} />
+          </div>
+        ) : null}
+
         <label className="tools-field">
           <span className="tools-field-label">Internal note</span>
           <textarea
@@ -636,6 +655,157 @@ function OrderDetail({
           >
             Save note
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// The photos the customer sent with the order: small ones that open large.
+// Each is fetched once (the route needs the Clerk token) and its browser-only
+// link let go when the order closes.
+function OrderPhotos({ orderId, photos }: { orderId: string; photos: ApiOrderPhoto[] }) {
+  const { getToken } = useAuth();
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<Record<string, true>>({});
+  const [loaded] = useState(() => new Map<string, string>());
+  const [loading] = useState(() => new Set<string>());
+  const [viewing, setViewing] = useState<{ index: number; host: Element } | null>(null);
+
+  useEffect(() => {
+    for (const photo of photos) {
+      if (loaded.has(photo.id) || loading.has(photo.id)) continue;
+      loading.add(photo.id);
+      fetchOrderPhoto(orderId, photo.id, getToken)
+        .then((blob) => {
+          const url = URL.createObjectURL(blob);
+          loaded.set(photo.id, url);
+          setUrls((current) => ({ ...current, [photo.id]: url }));
+        })
+        .catch(() => setFailed((current) => ({ ...current, [photo.id]: true })))
+        .finally(() => loading.delete(photo.id));
+    }
+  }, [getToken, loaded, loading, orderId, photos]);
+
+  useEffect(
+    () => () => {
+      for (const url of loaded.values()) URL.revokeObjectURL(url);
+    },
+    [loaded]
+  );
+
+  return (
+    <>
+      <div className="orders-photos">
+        {photos.map((photo, index) => (
+          <button
+            aria-label={`Open photo ${index + 1} of ${photos.length}`}
+            className="orders-photo"
+            key={photo.id}
+            onClick={(event) =>
+              setViewing({ index, host: event.currentTarget.closest(".tools-shell") ?? document.body })
+            }
+            type="button"
+          >
+            {urls[photo.id] ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a browser-only blob link, nothing to optimize
+              <img alt={`Photo ${index + 1} from the customer`} src={urls[photo.id]} />
+            ) : failed[photo.id] ? (
+              <span className="orders-photo-failed">Couldn&apos;t load</span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+      {viewing
+        ? createPortal(
+            <OrderPhotoViewer
+              index={viewing.index}
+              onClose={() => setViewing(null)}
+              onIndex={(index) => setViewing((current) => (current ? { ...current, index } : current))}
+              photos={photos}
+              urls={urls}
+            />,
+            viewing.host
+          )
+        : null}
+    </>
+  );
+}
+
+function OrderPhotoViewer({
+  index,
+  onClose,
+  onIndex,
+  photos,
+  urls,
+}: {
+  index: number;
+  onClose: () => void;
+  onIndex: (index: number) => void;
+  photos: ApiOrderPhoto[];
+  urls: Record<string, string>;
+}) {
+  const count = photos.length;
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+      else if (event.key === "ArrowLeft" && count > 1) onIndex((index - 1 + count) % count);
+      else if (event.key === "ArrowRight" && count > 1) onIndex((index + 1) % count);
+      else return;
+      event.stopPropagation();
+      event.preventDefault();
+    }
+    // Capture, so the order drawer's own Escape doesn't close with it.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [count, index, onClose, onIndex]);
+
+  const photo = photos[index];
+  if (!photo) return null;
+  const url = urls[photo.id];
+  return (
+    <div
+      className="orders-viewer"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div aria-label="Photo from the customer" aria-modal="true" className="orders-viewer-box" role="dialog">
+        <div className="orders-viewer-head">
+          <span className="orders-viewer-title">
+            Photo {index + 1} of {count}
+          </span>
+          <button aria-label="Close" className="orders-viewer-close" onClick={onClose} type="button">
+            <X size={16} strokeWidth={2.4} />
+          </button>
+        </div>
+        <div className="orders-viewer-stage">
+          {url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a browser-only blob link, nothing to optimize
+            <img alt={`Photo ${index + 1} from the customer`} src={url} />
+          ) : (
+            <span className="orders-viewer-loading">Loading…</span>
+          )}
+          {count > 1 ? (
+            <>
+              <button
+                aria-label="Previous photo"
+                className="orders-viewer-nav is-prev"
+                onClick={() => onIndex((index - 1 + count) % count)}
+                type="button"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                aria-label="Next photo"
+                className="orders-viewer-nav is-next"
+                onClick={() => onIndex((index + 1) % count)}
+                type="button"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
     </div>
