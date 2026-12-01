@@ -1417,15 +1417,22 @@ const css = `
   grid-template-rows: minmax(0, 1fr);
   min-height: 440px;
 }
-/* The prompt takes the top half of the left column, Images & Files the space under
-   it. The column scrolls when a long file list needs more room than that. */
+/* The prompt takes the top half of the left column, as it always has (the user
+   didn't want it full height, 2026-12-01). Human Intervention, Images & Files
+   and Web Search are sections of the settings rail on the right. */
 .chat-editor-main { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; overflow-y: auto; }
 .chat-prompt-card { display: flex; flex: 0 0 50%; flex-direction: column; min-width: 0; padding: 14px; }
 .chat-card.chat-files-card { padding: 0 14px; }
 .chat-card.chat-files-card:empty { display: none; }
-/* The cards under the prompt, as a grid on desktop: three across where they
-   fit, fewer on a narrower window. Each keeps its own height when opened. */
-.chat-editor-cards { align-items: start; display: grid; flex: none; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+/* Phones and small windows: the cards under the prompt, two to a row. */
+.chat-phone-cards { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chat-phone-cards > .chat-card { margin: 0; min-width: 0; }
+/* Half a phone is narrow: the title gets the row, On/Off goes under it. */
+.chat-phone-cards .chat-card .chat-accordion-button { align-items: center; column-gap: 10px; display: grid; grid-template-columns: 20px minmax(0, 1fr) 18px; padding: 14px 2px; row-gap: 2px; width: 100%; }
+.chat-phone-cards .chat-accordion-icon { grid-row: 1 / span 2; }
+.chat-phone-cards .chat-accordion-title { grid-column: 2; overflow: visible; text-overflow: clip; white-space: normal; }
+.chat-phone-cards .chat-accordion-meta { grid-column: 2; grid-row: 2; justify-self: start; margin: 0; text-align: left; }
+.chat-phone-cards .chat-accordion-chevron { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin: 0; }
 .chat-prompt-card > .chat-card-head { flex: 0 0 auto; margin-bottom: 8px; }
 .chat-prompt-card > .chat-textarea { flex: 1 1 0; min-height: 0 !important; resize: none; }
 .chat-config-panel.is-rail { flex: none; min-height: 0; }
@@ -1497,8 +1504,7 @@ const css = `
   .chat-agent-expanded-grid { gap: 16px; padding: 0; }
   .chat-editor,
   .chat-editor-columns,
-  .chat-editor-main,
-  .chat-editor-cards { gap: 16px; }
+  .chat-editor-main { gap: 16px; }
   .chat-card,
   .chat-panel { border-radius: 20px; }
   .chat-prompt-card { padding: 18px 20px; }
@@ -3502,10 +3508,9 @@ function Editor({
   const shownTab = shownEditorTab(tab, isDesktop);
   const [promptExpanded, setPromptExpanded] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
-  // Starts open on desktop, where the cards sit side by side, and closed on
-  // phones; the header still shows how many files. null = not touched yet.
-  const [filesChoice, setFilesOpen] = useState<boolean | null>(null);
-  const filesOpen = filesChoice ?? isDesktop;
+  // Below desktop only (the rail has its own on desktop): starts closed; the
+  // header still shows how many files.
+  const [filesOpen, setFilesOpen] = useState(false);
   const filesCard = (
     <FilesCard agent={agent} isOpen={filesOpen} key={agent.id} onOpenChange={setFilesOpen} onPatch={onPatch} />
   );
@@ -3625,12 +3630,9 @@ function Editor({
               {promptHead}
               {promptField}
             </div>
-            {/* Side by side on desktop; each opens in place. */}
-            <div className="chat-editor-cards">
-              {humanCard}
-              {filesCard}
-              {websiteCard}
-            </div>
+            {/* Human Intervention, Images & Files and Web Search are in the
+                settings rail on desktop; Agent Rules sits here, under the prompt. */}
+            <AgentRulesCard agent={agent} key={`rules-${agent.id}`} onPatch={onPatch} />
           </div>
           <ConfigPanel
             agent={agent}
@@ -3660,6 +3662,9 @@ function Editor({
 
           {/* Phones: each of these opens in a drawer at the side. */}
           <ConfigDrawerContext.Provider value>
+            {/* Two columns (user ask 2026-12-01). */}
+            <div className="chat-phone-cards">
+            <AgentRulesCard agent={agent} defaultOpen={false} key={`rules-${agent.id}`} onPatch={onPatch} />
             {humanCard}
             {filesCard}
             {websiteCard}
@@ -3695,6 +3700,15 @@ function Editor({
                 </ConfigSection>
               </div>
             ) : null}
+            <ConfigPanel
+              agent={agent}
+              cards
+              knowledgeBases={knowledgeBases}
+              onPatch={onPatch}
+              phoneNumbers={phoneNumbers}
+              tools={tools}
+            />
+            </div>
           </ConfigDrawerContext.Provider>
         </>
       )}
@@ -4576,6 +4590,7 @@ function PhoneNumberSelect({
 // live elsewhere when the editor is stacked. The name is in the header on desktop.
 function ConfigPanel({
   agent,
+  cards = false,
   knowledgeBases,
   onPatch,
   phoneNumbers,
@@ -4583,6 +4598,8 @@ function ConfigPanel({
   tools,
 }: {
   agent: ApiChatAgent;
+  // Phones: only Knowledge Base, Tools and Voice & Photos, as cards.
+  cards?: boolean;
   knowledgeBases: ApiKnowledgeBase[];
   onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
   phoneNumbers: ApiPhoneNumber[];
@@ -4614,6 +4631,177 @@ function ConfigPanel({
 
   const toggleId = (list: string[], id: string) =>
     list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+
+  // Knowledge Base, Tools and Voice & Photos: sections of the desktop rail, and
+  // on phones cards on the Agent tab (cards mode, user ask 2026-12-01), so the
+  // Configuration tab leaves them out.
+  const kbSection = (
+    <ConfigSection
+      icon="book"
+      id="knowledge-base"
+      isOpen={openSection === "knowledge-base"}
+      meta={attachedKbs.length ? `${attachedKbs.length} attached` : "None"}
+      onToggle={setOpenSection}
+      title="Knowledge Base"
+    >
+      {knowledgeBases.length === 0 ? (
+        <div className="chat-chips">
+          <Link className="chat-chip chat-chip-add" href="/dashboard/knowledge-base?new=1">
+            <Icon name="plus" size={13} sw={2.4} />
+            <span>Add knowledge base</span>
+          </Link>
+        </div>
+      ) : (
+        <div className="chat-chips">
+          {knowledgeBases.map((kb) => {
+            const on = attachedKbs.includes(kb.knowledge_base_id);
+            return (
+              <button
+                aria-pressed={on}
+                className={`chat-chip${on ? " is-on" : ""}`}
+                key={kb.knowledge_base_id}
+                onClick={() =>
+                  onPatch((current) => ({
+                    ...current,
+                    knowledge_base: {
+                      knowledge_base_ids: toggleId(
+                        current.knowledge_base?.knowledge_base_ids ?? [],
+                        kb.knowledge_base_id
+                      ),
+                    },
+                  }))
+                }
+                type="button"
+              >
+                {on ? <Icon name="check" size={13} sw={2.6} /> : <Icon name="book" size={13} />}
+                <span>{kb.knowledge_base_name}</span>
+              </button>
+            );
+          })}
+          <Link className="chat-chip chat-chip-add" href="/dashboard/knowledge-base?new=1">
+            <Icon name="plus" size={13} sw={2.4} />
+            <span>Add knowledge base</span>
+          </Link>
+        </div>
+      )}
+    </ConfigSection>
+  );
+  const toolsSection = (
+    <ConfigSection
+      icon="wrench"
+      id="tools"
+      isOpen={openSection === "tools"}
+      meta={listedToolIds.length ? `${listedToolIds.length} attached` : "None"}
+      onToggle={setOpenSection}
+      title="Tools"
+    >
+      {listedTools.length === 0 ? (
+        <div className="chat-chips-empty">
+          {ownTools.length === 0 ? (
+            <>
+              No tools yet — create one in <Link href="/dashboard/tools">Tools</Link>.
+            </>
+          ) : (
+            <>
+              Your tools all end or transfer a call, which a chat cannot do. Create an API request or
+              send message tool in <Link href="/dashboard/tools">Tools</Link>.
+            </>
+          )}
+          <div className="chat-chips" style={{ marginTop: 10 }}>
+            <Link className="chat-chip chat-chip-add" href="/dashboard/tools?new=1">
+              <Icon name="plus" size={13} sw={2.4} />
+              <span>Create tool</span>
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="chat-chips">
+          {listedTools.map((tool) => {
+            const on = attachedTools.includes(tool.id);
+            return (
+              <button
+                aria-pressed={on}
+                className={`chat-chip${on ? " is-on" : ""}`}
+                key={tool.id}
+                onClick={() =>
+                  onPatch((current) => ({
+                    ...current,
+                    tools: { tool_ids: toggleId(current.tools?.tool_ids ?? [], tool.id) },
+                    // Attaching Take Order switches ordering on (the
+                    // server does the same); the toggle below can turn it off.
+                    ...(tool.type === "order" && !on
+                      ? { order: { ...current.order, order_enabled: true } }
+                      : {}),
+                  }))
+                }
+                type="button"
+              >
+                {on ? <Icon name="check" size={13} sw={2.6} /> : <Icon name="wrench" size={13} />}
+                <span>{tool.name}</span>
+                {tool.is_system ? <span className="chat-default-badge">Default</span> : null}
+              </button>
+            );
+          })}
+          <Link className="chat-chip chat-chip-add" href="/dashboard/tools?new=1">
+            <Icon name="plus" size={13} sw={2.4} />
+            <span>Create tool</span>
+          </Link>
+        </div>
+      )}
+      {!rail && orderTool && attachedTools.includes(orderTool.id) ? (
+        <div className="chat-order-settings">
+          <button
+            aria-pressed={orderEnabled}
+            className={`chat-order-toggle${orderEnabled ? " is-on" : ""}`}
+            onClick={() =>
+              onPatch((current) => ({
+                ...current,
+                order: { ...current.order, order_enabled: !orderEnabled },
+              }))
+            }
+            type="button"
+          >
+            <span className="chat-order-track">
+              <span className="chat-order-knob" />
+            </span>
+            <span>Enable order taking</span>
+          </button>
+          <OrderInstructionsField agent={agent} on={orderEnabled} onPatch={onPatch} />
+          <OrderAlertField agent={agent} onPatch={onPatch} />
+        </div>
+      ) : null}
+    </ConfigSection>
+  );
+  const voiceSection = agent.media ? (
+      <ConfigSection
+        icon="message"
+        id="voice-photos"
+        isOpen={openSection === "voice-photos"}
+        meta={mediaMeta(agent.media)}
+        onToggle={setOpenSection}
+        title="Voice & Photos"
+      >
+        <MediaSettings media={agent.media} onPatch={onPatch} />
+      </ConfigSection>
+  ) : null;
+
+  if (cards) {
+    return (
+      <>
+        {[
+          ["kb", kbSection],
+          ["tools", toolsSection],
+          ["voice", voiceSection],
+        ].map(([key, section]) =>
+          section ? (
+            <div className="chat-card chat-files-card is-rail" key={key as string}>
+              {section}
+            </div>
+          ) : null
+        )}
+      </>
+    );
+  }
 
   return (
     <ConfigDrawerContext.Provider value={!rail}>
@@ -4689,140 +4877,9 @@ function ConfigPanel({
             </ConfigSection>
           ) : null}
 
-          <ConfigSection
-            icon="book"
-            id="knowledge-base"
-            isOpen={openSection === "knowledge-base"}
-            meta={attachedKbs.length ? `${attachedKbs.length} attached` : "None"}
-            onToggle={setOpenSection}
-            title="Knowledge Base"
-          >
-            {knowledgeBases.length === 0 ? (
-              <div className="chat-chips">
-                <Link className="chat-chip chat-chip-add" href="/dashboard/knowledge-base?new=1">
-                  <Icon name="plus" size={13} sw={2.4} />
-                  <span>Add knowledge base</span>
-                </Link>
-              </div>
-            ) : (
-              <div className="chat-chips">
-                {knowledgeBases.map((kb) => {
-                  const on = attachedKbs.includes(kb.knowledge_base_id);
-                  return (
-                    <button
-                      aria-pressed={on}
-                      className={`chat-chip${on ? " is-on" : ""}`}
-                      key={kb.knowledge_base_id}
-                      onClick={() =>
-                        onPatch((current) => ({
-                          ...current,
-                          knowledge_base: {
-                            knowledge_base_ids: toggleId(
-                              current.knowledge_base?.knowledge_base_ids ?? [],
-                              kb.knowledge_base_id
-                            ),
-                          },
-                        }))
-                      }
-                      type="button"
-                    >
-                      {on ? <Icon name="check" size={13} sw={2.6} /> : <Icon name="book" size={13} />}
-                      <span>{kb.knowledge_base_name}</span>
-                    </button>
-                  );
-                })}
-                <Link className="chat-chip chat-chip-add" href="/dashboard/knowledge-base?new=1">
-                  <Icon name="plus" size={13} sw={2.4} />
-                  <span>Add knowledge base</span>
-                </Link>
-              </div>
-            )}
-          </ConfigSection>
+          {rail ? kbSection : null}
 
-          <ConfigSection
-            icon="wrench"
-            id="tools"
-            isOpen={openSection === "tools"}
-            meta={listedToolIds.length ? `${listedToolIds.length} attached` : "None"}
-            onToggle={setOpenSection}
-            title="Tools"
-          >
-            {listedTools.length === 0 ? (
-              <div className="chat-chips-empty">
-                {ownTools.length === 0 ? (
-                  <>
-                    No tools yet — create one in <Link href="/dashboard/tools">Tools</Link>.
-                  </>
-                ) : (
-                  <>
-                    Your tools all end or transfer a call, which a chat cannot do. Create an API request or
-                    send message tool in <Link href="/dashboard/tools">Tools</Link>.
-                  </>
-                )}
-                <div className="chat-chips" style={{ marginTop: 10 }}>
-                  <Link className="chat-chip chat-chip-add" href="/dashboard/tools?new=1">
-                    <Icon name="plus" size={13} sw={2.4} />
-                    <span>Create tool</span>
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <div className="chat-chips">
-                {listedTools.map((tool) => {
-                  const on = attachedTools.includes(tool.id);
-                  return (
-                    <button
-                      aria-pressed={on}
-                      className={`chat-chip${on ? " is-on" : ""}`}
-                      key={tool.id}
-                      onClick={() =>
-                        onPatch((current) => ({
-                          ...current,
-                          tools: { tool_ids: toggleId(current.tools?.tool_ids ?? [], tool.id) },
-                          // Attaching Take Order switches ordering on (the
-                          // server does the same); the toggle below can turn it off.
-                          ...(tool.type === "order" && !on
-                            ? { order: { ...current.order, order_enabled: true } }
-                            : {}),
-                        }))
-                      }
-                      type="button"
-                    >
-                      {on ? <Icon name="check" size={13} sw={2.6} /> : <Icon name="wrench" size={13} />}
-                      <span>{tool.name}</span>
-                      {tool.is_system ? <span className="chat-default-badge">Default</span> : null}
-                    </button>
-                  );
-                })}
-                <Link className="chat-chip chat-chip-add" href="/dashboard/tools?new=1">
-                  <Icon name="plus" size={13} sw={2.4} />
-                  <span>Create tool</span>
-                </Link>
-              </div>
-            )}
-            {!rail && orderTool && attachedTools.includes(orderTool.id) ? (
-              <div className="chat-order-settings">
-                <button
-                  aria-pressed={orderEnabled}
-                  className={`chat-order-toggle${orderEnabled ? " is-on" : ""}`}
-                  onClick={() =>
-                    onPatch((current) => ({
-                      ...current,
-                      order: { ...current.order, order_enabled: !orderEnabled },
-                    }))
-                  }
-                  type="button"
-                >
-                  <span className="chat-order-track">
-                    <span className="chat-order-knob" />
-                  </span>
-                  <span>Enable order taking</span>
-                </button>
-                <OrderInstructionsField agent={agent} on={orderEnabled} onPatch={onPatch} />
-                <OrderAlertField agent={agent} onPatch={onPatch} />
-              </div>
-            ) : null}
-          </ConfigSection>
+          {rail ? toolsSection : null}
 
           {rail && agent.order ? (
             <ConfigSection
@@ -4856,30 +4913,88 @@ function ConfigPanel({
             </ConfigSection>
           ) : null}
 
-          {/* Only offered by a server that reports the section, since an older
-              one refuses it on save. */}
-          {agent.media ? (
-            <ConfigSection
-              icon="message"
-              id="voice-photos"
-              isOpen={openSection === "voice-photos"}
-              meta={mediaMeta(agent.media)}
-              onToggle={setOpenSection}
-              title="Voice & Photos"
-            >
-              <MediaSettings media={agent.media} onPatch={onPatch} />
-            </ConfigSection>
+          {/* Desktop only (user ask 2026-12-01): these were cards under the
+              prompt; on phones they still are, on the Agent tab. Each hides
+              itself on a server without the feature. */}
+          {rail ? (
+            <>
+              <HumanInterventionCard
+                agent={agent}
+                key={`human-${agent.id}`}
+                onPatch={onPatch}
+                rail={{ isOpen: openSection === "human-intervention", onToggle: setOpenSection }}
+              />
+              <FilesCard
+                agent={agent}
+                bare
+                isOpen={openSection === "files"}
+                key={`files-${agent.id}`}
+                onOpenChange={(open) => setOpenSection(open ? "files" : null)}
+                onPatch={onPatch}
+              />
+              <WebsiteCard
+                agent={agent}
+                key={`website-${agent.id}`}
+                onPatch={onPatch}
+                rail={{ isOpen: openSection === "website", onToggle: setOpenSection }}
+              />
+            </>
           ) : null}
 
-          {agent.behavior ? (
-            <ConfigSection
-              icon="spark"
-              id="behavior"
-              isOpen={openSection === "behavior"}
-              meta={agentRulesMeta(agent.behavior)}
-              onToggle={setOpenSection}
-              title="Agent Rules"
-            >
+          {/* Only offered by a server that reports the section, since an older
+              one refuses it on save. */}
+          {rail ? voiceSection : null}
+
+          {/* Agent Rules isn't here: it is a card under the prompt on the Agent
+              tab, on desktop and phones alike (AgentRulesCard, user ask
+              2026-12-01). */}
+        </div>
+      </div>
+    </div>
+    </ConfigDrawerContext.Provider>
+  );
+}
+
+// Agent Rules on its own card under the prompt: on desktop it starts open, since
+// the column has room for it; on phones it is the first card, opening as a
+// drawer like the rest. Only shown when the server returns the section.
+function AgentRulesCard({
+  agent,
+  defaultOpen = true,
+  onPatch,
+}: {
+  agent: ApiChatAgent;
+  defaultOpen?: boolean;
+  onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  if (!agent.behavior) return null;
+  return (
+    <div className="chat-card chat-files-card is-rail">
+      <ConfigSection
+        icon="spark"
+        id="behavior"
+        isOpen={isOpen}
+        meta={agentRulesMeta(agent.behavior)}
+        onToggle={(next) => setIsOpen(next !== null)}
+        title="Agent Rules"
+      >
+        <AgentRulesSettings behavior={agent.behavior} onPatch={onPatch} />
+      </ConfigSection>
+    </div>
+  );
+}
+
+// The Agent Rules switches and the owner's own rules.
+function AgentRulesSettings({
+  behavior,
+  onPatch,
+}: {
+  behavior: ChatBehaviorSection;
+  onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
+}) {
+  const agent = { behavior };
+  return (
               <div className="chat-media-settings">
                 <MediaToggle
                   hint="On: the agent answers in a line or two, like a person texting. Off: it writes as much as it thinks the question needs."
@@ -4896,8 +5011,28 @@ function ConfigPanel({
                     }))
                   }
                 />
+                {/* Absent from servers that predate it, so hidden there. */}
+                {agent.behavior.ai_off_on_request !== undefined ? (
+                  <MediaToggle
+                    hint={
+                      'On: when a customer asks for the AI to stop, it turns off for that chat only. You can also type "AI off" or "AI on" to a customer from your phone. Off: nothing changes.'
+                    }
+                    label="Turn the AI off when asked"
+                    on={agent.behavior.ai_off_on_request}
+                    onToggle={() =>
+                      onPatch((current) => ({
+                        ...current,
+                        behavior: {
+                          short_replies: current.behavior?.short_replies ?? true,
+                          ...current.behavior,
+                          ai_off_on_request: !(current.behavior?.ai_off_on_request ?? false),
+                        },
+                      }))
+                    }
+                  />
+                ) : null}
                 {agent.behavior.agent_rules !== undefined ? (
-                  <label className="chat-field">
+                  <label className="chat-field" style={{ gridColumn: "1 / -1" }}>
                     <span className="chat-control-label">Your rules</span>
                     <ExpandableTextarea
                       maxLength={4000}
@@ -4928,12 +5063,6 @@ function ConfigPanel({
                   </label>
                 ) : null}
               </div>
-            </ConfigSection>
-          ) : null}
-        </div>
-      </div>
-    </div>
-    </ConfigDrawerContext.Provider>
   );
 }
 
@@ -4951,32 +5080,38 @@ function formatFileSize(bytes: number) {
 // section renders nothing on a server without the feature, and the css then hides
 // the empty card.
 // Its on/off switch saves with the agent; the files themselves save at once.
+// How a card sits in the desktop settings rail: no card frame of its own, and
+// opened by the rail, which keeps one section open at a time.
+type RailSection = { isOpen: boolean; onToggle: (next: ConfigSectionId | null) => void };
+
 function FilesCard({
   agent,
+  bare = false,
   isOpen,
   onOpenChange,
   onPatch,
 }: {
   agent: ApiChatAgent;
+  // In the desktop rail: the section alone, without the card around it.
+  bare?: boolean;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
 }) {
   // Undefined on a server without the switch: no switch is shown, files on.
   const enabled = agent.files?.files_enabled;
-  return (
-    <div className="chat-card chat-files-card is-rail">
-      <AgentFilesSection
-        agentId={agent.id}
-        enabled={enabled}
-        isOpen={isOpen}
-        onEnabledChange={(next) =>
-          onPatch((current) => ({ ...current, files: { ...current.files, files_enabled: next } }))
-        }
-        onToggle={(next) => onOpenChange(next !== null)}
-      />
-    </div>
+  const section = (
+    <AgentFilesSection
+      agentId={agent.id}
+      enabled={enabled}
+      isOpen={isOpen}
+      onEnabledChange={(next) =>
+        onPatch((current) => ({ ...current, files: { ...current.files, files_enabled: next } }))
+      }
+      onToggle={(next) => onOpenChange(next !== null)}
+    />
   );
+  return bare ? section : <div className="chat-card chat-files-card is-rail">{section}</div>;
 }
 
 // Whether what the owner typed is an address the server will read, by the same
@@ -4999,15 +5134,19 @@ function isWebsiteAddress(typed: string) {
 function WebsiteCard({
   agent,
   onPatch,
+  rail,
 }: {
   agent: ApiChatAgent;
   onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
+  // In the desktop settings rail, which opens and closes it.
+  rail?: RailSection;
 }) {
-  // Starts open on desktop, where the cards sit side by side, and closed on
-  // phones; the header still says whether it is on. null = not touched yet.
+  // On its own (phones) it starts closed; the header still says whether it is
+  // on. null = not touched yet.
   const isDesktop = useIsDesktop();
   const [openChoice, setIsOpen] = useState<boolean | null>(null);
-  const isOpen = openChoice ?? isDesktop;
+  const isOpen = rail ? rail.isOpen : (openChoice ?? isDesktop);
+  const onToggle = rail ? rail.onToggle : (next: ConfigSectionId | null) => setIsOpen(next !== null);
   const website = agent.website;
   if (!website) return null;
 
@@ -5032,14 +5171,13 @@ function WebsiteCard({
     hint =
       "The agent reads your home page with each reply and opens your other pages when a customer asks about something on them. Only this site is read. Pages drawn only by JavaScript can't be read.";
 
-  return (
-    <div className="chat-card chat-files-card is-rail">
+  const section = (
       <ConfigSection
         icon="globe"
         id="website"
         isOpen={isOpen}
         meta={reading ? "On" : "Off"}
-        onToggle={(next) => setIsOpen(next !== null)}
+        onToggle={onToggle}
         title="Web Search"
       >
         <div className="chat-website">
@@ -5065,8 +5203,8 @@ function WebsiteCard({
           </label>
         </div>
       </ConfigSection>
-    </div>
   );
+  return rail ? section : <div className="chat-card chat-files-card is-rail">{section}</div>;
 }
 
 // Human Intervention on its own card, first under the prompt: when a chat matches the
@@ -5078,16 +5216,20 @@ function WebsiteCard({
 function HumanInterventionCard({
   agent,
   onPatch,
+  rail,
 }: {
   agent: ApiChatAgent;
   onPatch: (patch: (agent: ApiChatAgent) => ApiChatAgent) => void;
+  // In the desktop settings rail, which opens and closes it.
+  rail?: RailSection;
 }) {
-  // Starts open on desktop, where it is the first card under the prompt, and
-  // closed on phones like every other card. null = not touched yet, so the
-  // default follows the screen (useIsDesktop is false until hydrated).
+  // On its own (phones) it starts closed like every other card. null = not
+  // touched yet, so the default follows the screen (useIsDesktop is false
+  // until hydrated).
   const isDesktop = useIsDesktop();
   const [openChoice, setIsOpen] = useState<boolean | null>(null);
-  const isOpen = openChoice ?? isDesktop;
+  const isOpen = rail ? rail.isOpen : (openChoice ?? isDesktop);
+  const onToggle = rail ? rail.onToggle : (next: ConfigSectionId | null) => setIsOpen(next !== null);
   const human = agent.human_intervention;
   if (!human) return null;
 
@@ -5122,14 +5264,13 @@ function HumanInterventionCard({
     hint = "No one will be told: add a WhatsApp number, or turn on the switch at the bottom so the chat is flagged red.";
   else hint = "On: when a chat matches what you describe, the agent calls a person in.";
 
-  return (
-    <div className="chat-card chat-files-card is-rail">
+  const section = (
       <ConfigSection
         icon="person"
         id="human-intervention"
         isOpen={isOpen}
         meta={on ? "On" : "Off"}
-        onToggle={(next) => setIsOpen(next !== null)}
+        onToggle={onToggle}
         title="Human Intervention"
       >
         <div className="chat-website">
@@ -5169,8 +5310,8 @@ function HumanInterventionCard({
           ) : null}
         </div>
       </ConfigSection>
-    </div>
   );
+  return rail ? section : <div className="chat-card chat-files-card is-rail">{section}</div>;
 }
 
 // The optional number told when the agent calls a person in. Like the

@@ -15,7 +15,6 @@ import {
   getChatConversation,
   sendChatConversationMessage,
   setChatConversationAiReply,
-  setChatConversationStatus,
   type ApiChatConversation,
   type ApiChatMessage,
 } from "@/lib/chatConversations";
@@ -158,25 +157,6 @@ export function ConversationThreadView({
   const title = thread ? conversationTitle(thread) : "Conversation";
   const aiOn = thread?.ai_reply_enabled !== false;
 
-  const toggleStatus = useCallback(async () => {
-    if (!thread) return;
-    setBusy(true);
-    setError("");
-    try {
-      const updated = await setChatConversationStatus(
-        thread.id,
-        thread.status === "open" ? "closed" : "open",
-        getToken
-      );
-      setThread((current) => (current ? { ...current, ...updated } : current));
-      patchCachedLists(updated.id, (conversation) => ({ ...conversation, ...updated }));
-    } catch (updateError) {
-      setError(updateError instanceof Error ? updateError.message : "Failed to update this conversation");
-    } finally {
-      setBusy(false);
-    }
-  }, [getToken, setThread, thread]);
-
   // Flips the switch at once and puts it back if the server refuses, so it
   // answers the click without waiting on the round trip.
   const toggleAiReply = useCallback(async () => {
@@ -308,10 +288,6 @@ export function ConversationThreadView({
           </div>
           <div className="cv-thread-actions">
             {thread ? <AiReplySwitch busy={aiSaving} onToggle={() => void toggleAiReply()} on={aiOn} /> : null}
-            <button disabled={busy || !thread} onClick={() => void toggleStatus()} type="button">
-              {thread?.status === "closed" ? <ReopenIcon /> : <CloseThreadIcon />}
-              <span className="cv-action-label">{thread?.status === "closed" ? "Reopen" : "Close"}</span>
-            </button>
             <button
               className="danger"
               disabled={busy || !thread}
@@ -538,23 +514,6 @@ function TrashIcon({ size = 20 }: { size?: number }) {
   return (
     <svg aria-hidden="true" fill="none" height={size} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" viewBox="0 0 24 24" width={size}>
       <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
-    </svg>
-  );
-}
-
-function CloseThreadIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="14">
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8.5 12 2.5 2.5 4.5-5" />
-    </svg>
-  );
-}
-
-function ReopenIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="14">
-      <path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5" />
     </svg>
   );
 }

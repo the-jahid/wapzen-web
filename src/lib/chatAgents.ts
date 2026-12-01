@@ -87,9 +87,13 @@ export type ChatFilesSection = {
 // texting; off, the agent picks the length. agent_rules: the owner's own rules,
 // sent to the model right after the prompt ('' = none). Each is absent from
 // servers that predate it, so it is only sent back when returned.
+// ai_off_on_request (off by default): a customer who asks in the chat for the
+// AI to stop gets it turned off for that conversation only, and the owner can
+// type "AI off" / "AI on" to a customer from the number's own phone.
 export type ChatBehaviorSection = {
   short_replies: boolean;
   agent_rules?: string;
+  ai_off_on_request?: boolean;
 };
 
 // What the running server reports about serving the agent. Never saved: it is

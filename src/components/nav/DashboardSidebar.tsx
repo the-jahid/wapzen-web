@@ -185,6 +185,21 @@ const shortTabLabels: Partial<Record<string, string>> = {
   "Follow-ups": "Follow",
 };
 
+// The bottom bar puts Conversations ("Chats") and then Follow-ups right after
+// the agents, where they are seen without scrolling (user ask 2026-12-01); the
+// rest keep the menu's order.
+const EARLY_TABS = ["Conversations", "Follow-ups"];
+function bottomTabOrder<T extends { label: string }>(items: T[]): T[] {
+  const agents = items.find((item) => item.label === "Chat Agents");
+  if (!agents) return items;
+  const early = EARLY_TABS.map((label) => items.find((item) => item.label === label)).filter(
+    (item): item is T => Boolean(item)
+  );
+  const rest = items.filter((item) => !early.includes(item));
+  rest.splice(rest.indexOf(agents) + 1, 0, ...early);
+  return rest;
+}
+
 /**
  * The menu's pages as one row of tabs pinned to the bottom of the screen, like
  * an app's tab bar. It only shows while the sidebar is folded into the drawer
@@ -233,7 +248,7 @@ function BottomTabs({ activeLabel, newOrders }: { activeLabel: string; newOrders
   return (
     <nav aria-label="Pages" className={styles.tabbar}>
       <div className={styles.tabScroller} ref={scrollerRef}>
-      {navItemsForMode(mode).map((item) => {
+      {bottomTabOrder(navItemsForMode(mode)).map((item) => {
         const Icon = navIcons[item.icon];
         const active = item.label === activeLabel;
         const short = shortTabLabels[item.label];
