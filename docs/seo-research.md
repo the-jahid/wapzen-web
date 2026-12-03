@@ -936,3 +936,48 @@ Why Dutch: no Dutch pages were live (the 2026-10-30 nl post was removed); one la
 Facts that age (recheck each quarter): Meta 1 Oct 2026 card via Zernio (USD) and the EUR card: Peru US$0.030 utility/service, US$0.0703 marketing; Netherlands US$0.05 / €0.0414 utility/service, €0.1323 marketing; Belgium is in "Rest of Western Europe", US$0.0171 / €0.0142; Germany €0.0456. Meta's page: service messages charged again from 1 Oct 2026 with 1,000 free per number per month; utility inside an open window no longer free. CODIP 2025 (Gestión, Forbes Perú, Jan 2026): 24,713 homes sold in Lima, +19%, about S/ 456,000 average ticket, 65.9 m², 68.1% in VIS ranges. Produce: 2,346,592 formal companies at end of 2024, 99.1% MYPE. CBS (17 Apr 2026, provisional): 52.2 million guests in 2025, 22.3 million foreign, hotels 33.7 million (16.2 million foreign), German hotel guests 3.427 million, UK 1.829, Belgium 1.716, campsites 5.6 million (+9%). Thuiswinkel Markt Monitor 2025 (Betaalvereniging, 31 Mar 2026): €35.7 billion, 347 million purchases. Exchange rate S/ 3.45 per US$ (referential).
 
 Not verified or left out: SUNAT's monthly table itself (only its URL and El Peruano's description; no example dates in the posts); fine amounts for late filing; the 63,000 colegiados figure (2023, CCPL only); the Registro del Agente Inmobiliario page on gob.pe (HTTP 418), so the post cites Ley 29080 on Justia; ACM and Rijksoverheid consumer pages (404 for the fetcher; the 14-day rules come from search excerpts of Rijksoverheid and ACM pages); Statbel tourism (bot check); Booking.com commission (no verified figure, so none is given); Dutch WhatsApp menu names not checked on a phone; no native Dutch or Peruvian reviewer.
+
+## Colombia, Saudi, Egypt and Malaysia round 2 (2026-12-02)
+
+User asked for two new industry posts each for the four countries that had one post. Script:
+`docs/seo-blog-co-sa-eg-my-research.mjs co|sa|eg|my` (Google + YouTube autocomplete with hl/gl,
+DuckDuckGo with kl; rank-weighted). Arabic autocomplete barely differs between gl=sa and gl=eg,
+so the Arabic picks were made on fit and on Google's own suggestions per country.
+
+| Market | Cluster total | Top phrases | Post |
+|---|---|---|---|
+| CO | belleza 693 | agenda para barberia 20, agendar citas por whatsapp business 19, ia para salon de belleza 10 | /es-co/blog/agenda-whatsapp-barberias-salones |
+| CO | restaurantes 381 | pedidos por whatsapp 30 (3/3), ia para restaurantes 30 (3/3), pedidos por whatsapp admin 27, domicilios por whatsapp 10 | /es-co/blog/pedidos-por-whatsapp-restaurantes |
+| SA | متاجر 264 | خدمة عملاء بالذكاء الاصطناعي 30 (3/3), زد واتساب 20, سلة واتساب (Google: دعم سلة واتساب) | /ar-sa/blog/whatsapp-ai-customer-service-online-store |
+| SA | خدمات 213 | customer searches by city: صيانة مكيفات الرياض, شركة تنظيف بجدة, شركة نقل عفش أبها, مكافحة حشرات بالرياض | /ar-sa/blog/whatsapp-bot-home-services |
+| EG | عيادات 205 | برنامج عيادات 20, برنامج عيادات طبية 19, بوت واتساب للعيادات 10, نظام حجز مواعيد عيادة 10 | /ar-eg/blog/whatsapp-bot-clinics |
+| EG | (probe) | سنتر دروس خصوصية + area variants (مدينة نصر, مدينتي, اكتوبر, التجمع الخامس), منصة تعليمية, مدرس اونلاين | /ar-eg/blog/whatsapp-bot-tutoring-center |
+| MY | kedai_makan 278 | menu whatsapp 30 (3/3), menu whatsapp business 17, contoh format order whatsapp makanan 10, ai untuk restoran 10 | /ms/blog/order-makanan-whatsapp-restoran |
+| MY | klinik 215 | chatbot klinik, whatsapp klinik, ai untuk klinik, sistem temujanji klinik (pergigian), appointment booking whatsapp 20 | /ms/blog/chatbot-klinik-whatsapp |
+
+Not picked: CO inmobiliaria 425 ("ia para inmobiliarias" 30, "crm inmobiliario colombia" 14), CO legal
+("ia para abogados colombia" 25), MY online_shop (Indonesia already has admin-online-shop-ai), MY gim
+(noise). Meta rates (1 Oct 2026 list via Zernio): CO marketing US$0.0125, utility/service US$0.0008;
+SA 0.0576 / 0.0107; EG 0.0644 / 0.0036 (Meta doesn't allow business-initiated API calls from Egypt);
+MY 0.086 / 0.014 (RM 0.3467 / 0.0564). Colombia's Meta fees are low, so its posts don't sell Meta savings.
+
+### Second pass on the same 8 posts (2026-12-03)
+
+User asked to recheck the 8 posts for better keywords. Extra autocomplete probes per topic (Google +
+YouTube with hl/gl, DuckDuckGo with kl) plus a Google page-1 look for each main phrase. Page 1 is
+paid platforms everywhere (Mercately, Kommo, Infobip, AgendaPro, Cliengo, SleekFlow, respond.io,
+Aurora Inbox in Spanish; Khamsat gigs, Salla app pages, Daftra/Dexef/Sentryk in Arabic; Infobip,
+AiSensy, LamaniChat, Lamanify, LokChat from RM199/month in English for Malaysia): none answers
+"free + AI + no Meta API", which is the gap these posts fill. Changes (slugs unchanged, posts not
+yet published, so titles could move):
+
+| Post | New main phrase (score) | What changed |
+|---|---|---|
+| CO restaurants | recibir pedidos por whatsapp (gratis), chatbot whatsapp para restaurantes, menu digital por whatsapp | Title "…: chatbot con IA gratis"; new Q "¿WhatsApp Business sirve…? ¿Qué le falta?"; carta digital in PDF |
+| CO barbers | agendar citas por whatsapp business (28-29, 3/3), bot de whatsapp para agendar citas (20), mensaje para agendar citas | Title/H1 "Agendar citas por WhatsApp…"; new Qs "¿Cómo agendar citas por WhatsApp Business?" and 6 copy-paste messages; reminders Q honest about interval timing; "agenda para barbería gratis" |
+| SA stores | رد تلقائي واتساب (18), بوت رد تلقائي واتساب (14), رد تلقائي واتساب أعمال (10), شات بوت سلة | Title names سلة وزد; new Q auto-reply vs AI agent (+ how to set the auto-reply) |
+| SA home services | رسالة رد تلقائي واتساب, برنامج حجز مواعيد مجاني (20) | Kept (owner-side demand still ~0, swap not worth it); new Qs: 6 ready-made reply messages, "does it replace booking/dispatch software?" |
+| EG clinics | برنامج حجز مواعيد مجاني (20), برنامج حجز مواعيد العيادات مجانا (16), برنامج عيادات مجاني (20), فيزيتا للاطباء (14) | Title "حجز مواعيد العيادة على واتساب مجانًا…"; program Q names سيستم حجز المواعيد; new Q vs Vezeeta-type platforms (complementary, no integration) |
+| EG tutoring | سنتر دروس (30, 3/3), برنامج ادارة سنتر تعليمي (18), …مجاني (10), برنامج حضور وغياب الطلاب (30) | Singular "سنتر" in title; new Q vs centre-management software (attendance/payments stay there) |
+| MY food | contoh format order (20), contoh format order whatsapp (17-19), bot auto order whatsapp (19), whatsapp order system (20) | Title "Contoh Format Order WhatsApp Makanan dan Bot Auto Order Percuma"; 3 formats (delivery, pre-order, katering) + quick-reply tip; new Q on WhatsApp Business menu/catalogue |
+| MY clinics | sistem temujanji klinik (pergigian) (8-9), appointment booking whatsapp (20); patient-side "appointment klinik gigi" (19) not targeted | Title "Sistem Temujanji Klinik di WhatsApp: Chatbot AI Percuma"; new Q vs clinic management system |
