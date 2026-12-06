@@ -33,9 +33,9 @@ export const knowledgeBaseChunkBounds = {
 // KnowledgeBaseSource is one indexed source as the server returns it. A source
 // is either a raw text or an uploaded file — the url variant arrives with its
 // scraper — and the two carry the same fields, because a file is text by the
-// time it is stored: the server extracts it on upload. The stored content is
-// deliberately not on the wire: it exists to be re-chunked, not read back, so
-// chunk_count (how many vectors the source produced) is what a listing shows.
+// time it is stored: the server extracts it on upload. A listing carries only
+// chunk_count (how many vectors the source produced); the stored text is read
+// one source at a time with getKnowledgeBaseSource, for editing.
 export type KnowledgeBaseSource = {
   type: "text" | "file";
   source_id: string;
@@ -313,6 +313,8 @@ export const knowledgeBaseSourceBounds = {
   textsPerRequest: 25,
   filesPerRequest: 10,
   fileBytes: 10 * 1024 * 1024,
+  // Most characters one source may hold (the server refuses longer).
+  textLength: 300_000,
 };
 
 // The formats the server can extract text from (see
@@ -487,5 +489,52 @@ export function addKnowledgeBaseFileSources(
     { method: "POST", body: form },
     getToken,
     workspace
+  );
+}
+
+// KnowledgeBaseSourceDetail is one source with its stored text. For a file it
+// is the text the server extracted from the document, which is what agents
+// actually answer from.
+export type KnowledgeBaseSourceDetail = {
+  source_id: string;
+  knowledge_base_id: string;
+  type: KnowledgeBaseSource["type"];
+  title: string;
+  text: string;
+  chunk_count: number;
+};
+
+// getKnowledgeBaseSource reads one source's text, for the edit dialog. Chat
+// knowledge bases only: the voice server has no such endpoint.
+export function getKnowledgeBaseSource(
+  knowledgeBaseId: string,
+  sourceId: string,
+  getToken: AuthTokenGetter
+): Promise<KnowledgeBaseSourceDetail> {
+  return request<KnowledgeBaseSourceDetail>(
+    `/v1/dashboard/knowledge-base/${encodeURIComponent(knowledgeBaseId)}/sources/${encodeURIComponent(sourceId)}`,
+    undefined,
+    getToken
+  );
+}
+
+// updateKnowledgeBaseSource replaces a source's text. The server re-chunks and
+// re-embeds it inside the request under the same ids, so this resolves once
+// agents already answer from the new text. On failure the source is left as
+// it was.
+export function updateKnowledgeBaseSource(
+  knowledgeBaseId: string,
+  sourceId: string,
+  text: string,
+  getToken: AuthTokenGetter
+): Promise<KnowledgeBaseSourceDetail> {
+  return request<KnowledgeBaseSourceDetail>(
+    `/v1/dashboard/knowledge-base/${encodeURIComponent(knowledgeBaseId)}/sources/${encodeURIComponent(sourceId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text.trim() }),
+    },
+    getToken
   );
 }

@@ -23,6 +23,8 @@ import {
   describeInvalidSourceTitle,
   describeUnreadableFile,
   getKnowledgeBase as apiGetKnowledgeBase,
+  getKnowledgeBaseSource as apiGetKnowledgeBaseSource,
+  updateKnowledgeBaseSource as apiUpdateKnowledgeBaseSource,
   listKnowledgeBasesPage as apiListKnowledgeBasesPage,
   knowledgeBaseFileExtensions as fileExtensions,
   knowledgeBaseSourceBounds as sourceBounds,
@@ -31,6 +33,7 @@ import {
   type ApiKnowledgeBase,
   type KnowledgeBase,
   type KnowledgeBaseSource,
+  type KnowledgeBaseSourceDetail,
 } from "@/lib/knowledgeBases";
 import type { AuthTokenGetter } from "@/lib/api";
 import { useCachedState } from "@/lib/pageCache";
@@ -97,7 +100,8 @@ type IconName =
   | "chevron"
   | "back"
   | "copy"
-  | "openBook";
+  | "openBook"
+  | "edit";
 
 
 type Notice = { kind: "success" | "error"; text: string };
@@ -213,6 +217,13 @@ function iconPaths(name: IconName): ReactNode {
         <>
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
+        </>
+      );
+    case "edit":
+      return (
+        <>
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" />
         </>
       );
     case "trash":
@@ -1132,6 +1143,18 @@ const css = `
 .kb-src-meta { color: var(--subtle); flex-shrink: 0; font-size: 12px; }
 .kb-src-delete { align-items: center; background: none; border: 0; border-radius: 6px; color: var(--text); cursor: pointer; display: inline-flex; flex-shrink: 0; height: 32px; justify-content: center; width: 32px; }
 .kb-src-delete:hover { background: var(--app-rose-soft-2); color: var(--app-rose-text); }
+.kb-src-edit { align-items: center; background: none; border: 0; border-radius: 6px; color: var(--text); cursor: pointer; display: inline-flex; flex-shrink: 0; height: 32px; justify-content: center; width: 32px; }
+.kb-src-edit:hover { background: var(--app-panel-hover); }
+.kb-modal.kb-editor { display: flex; flex-direction: column; max-width: 820px; }
+.kb-editor-head { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; }
+.kb-editor-title { min-width: 0; }
+.kb-editor-title .kb-modal-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-editor-close { align-items: center; background: none; border: 0; border-radius: 6px; color: var(--subtle); cursor: pointer; display: inline-flex; flex-shrink: 0; height: 32px; justify-content: center; width: 32px; }
+.kb-editor-close:hover { background: var(--app-panel-hover); color: var(--text); }
+.kb-editor-text { font-family: inherit; font-size: 13.5px; margin-top: 16px; min-height: min(56vh, 520px); }
+.kb-editor-loading { align-items: center; color: var(--subtle); display: flex; font-size: 13px; justify-content: center; margin-top: 16px; min-height: min(56vh, 520px); }
+.kb-editor-foot { align-items: center; color: var(--subtle); display: flex; font-size: 12px; gap: 10px; justify-content: space-between; margin-top: 8px; }
+.kb-editor-foot.is-over { color: var(--app-rose-text); }
 .kb-drawer-backdrop { display: none; }
 @keyframes kb-drawer-in { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes kb-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
@@ -1192,7 +1215,7 @@ const css = `
   .kb-src-name { font-size: 15px; font-weight: 600; }
   .kb-src-sub { display: block; }
   .kb-src-meta { display: none; }
-  .kb-src-delete { height: 38px; width: 38px; }
+  .kb-src-delete, .kb-src-edit { height: 38px; width: 38px; }
 }
 @media (min-width: 1680px) {
   .kb-content { padding: 28px 40px 36px; }
@@ -1292,6 +1315,11 @@ export default function KnowledgeBasePage({ knowledgeBaseId }: { knowledgeBaseId
     source: KnowledgeBaseSource;
   } | null>(null);
   const [isDeletingSource, setIsDeletingSource] = useState(false);
+  // The source open in the text editor, with the base it was listed under.
+  const [editingSource, setEditingSource] = useState<{
+    base: KnowledgeBase;
+    source: KnowledgeBaseSource;
+  } | null>(null);
   const [sourceDeleteError, setSourceDeleteError] = useState("");
 
   // Being signed out is reported through the same load state as a failed
@@ -1706,6 +1734,17 @@ export default function KnowledgeBasePage({ knowledgeBaseId }: { knowledgeBaseId
                           </span>
                         </span>
                         <span className="kb-src-meta">{sourceDetail(source)}</span>
+                        {mode !== "voice" ? (
+                          <button
+                            aria-label={`Edit source ${source.title}`}
+                            className="kb-src-edit"
+                            onClick={() => setEditingSource({ base: selected, source })}
+                            title="View and edit the text"
+                            type="button"
+                          >
+                            <Icon name="edit" size={16} />
+                          </button>
+                        ) : null}
                         <button
                           aria-label={`Delete source ${source.title}`}
                           className="kb-src-delete"
@@ -1772,6 +1811,29 @@ export default function KnowledgeBasePage({ knowledgeBaseId }: { knowledgeBaseId
               `${addedCount} source${addedCount === 1 ? "" : "s"} indexed into "${updated.knowledge_base_name}"`
             );
           }}
+        />
+      ) : null}
+
+      {editingSource ? (
+        <SourceEditorDialog
+          base={editingSource.base}
+          getToken={getToken}
+          key={editingSource.source.source_id}
+          onClose={() => setEditingSource(null)}
+          onSaved={(saved) => {
+            patchBase(saved.knowledge_base_id, (row) => ({
+              ...row,
+              status: "complete",
+              knowledge_base_sources: row.knowledge_base_sources.map((candidate) =>
+                candidate.source_id === saved.source_id
+                  ? { ...candidate, chunk_count: saved.chunk_count }
+                  : candidate
+              ),
+            }));
+            setEditingSource(null);
+            flash("success", `"${saved.title}" saved and re-indexed`);
+          }}
+          source={editingSource.source}
         />
       ) : null}
 
@@ -2462,6 +2524,153 @@ function KnowledgeBaseDialog({
 
 // StatusLine is the plain Retell-style status in the detail header: a check
 // and the word when ready, the coloured label otherwise.
+// SourceEditorDialog shows a source's stored text (a file's extracted text)
+// and saves an edit through PATCH .../sources/<id>, which re-indexes it before
+// answering. Backdrop and Escape close it only while nothing was changed.
+function SourceEditorDialog({
+  base,
+  source,
+  getToken,
+  onClose,
+  onSaved,
+}: {
+  base: KnowledgeBase;
+  source: KnowledgeBaseSource;
+  getToken: AuthTokenGetter;
+  onClose: () => void;
+  onSaved: (saved: KnowledgeBaseSourceDetail) => void;
+}) {
+  const [loaded, setLoaded] = useState<KnowledgeBaseSourceDetail | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [loadKey, setLoadKey] = useState(0);
+  const [text, setText] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const limit = sourceBounds.textLength;
+  const dirty = loaded !== null && text !== loaded.text;
+  const tooLong = text.trim().length > limit;
+  const canSave = dirty && !isSaving && text.trim() !== "" && !tooLong;
+
+  useEffect(() => {
+    let cancelled = false;
+    apiGetKnowledgeBaseSource(base.knowledge_base_id, source.source_id, getToken)
+      .then((detail) => {
+        if (cancelled) return;
+        setLoaded(detail);
+        setText(detail.text);
+        setLoadError("");
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setLoadError(error instanceof Error ? error.message : "Failed to load the text");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [base.knowledge_base_id, source.source_id, getToken, loadKey]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !dirty && !isSaving) onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [dirty, isSaving, onClose]);
+
+  async function save() {
+    if (!canSave) return;
+    setIsSaving(true);
+    setSaveError("");
+    try {
+      const saved = await apiUpdateKnowledgeBaseSource(
+        base.knowledge_base_id,
+        source.source_id,
+        text,
+        getToken
+      );
+      onSaved(saved);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Failed to save the text");
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <div
+      className="kb-modal-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !dirty && !isSaving) onClose();
+      }}
+    >
+      <div aria-labelledby="kb-editor-title" aria-modal="true" className="kb-modal kb-editor" role="dialog">
+        <div className="kb-editor-head">
+          <div className="kb-editor-title">
+            <h2 className="kb-modal-title" id="kb-editor-title" title={source.title}>
+              {source.title}
+            </h2>
+            <p className="kb-modal-copy">
+              {source.type === "file"
+                ? "The text read from this file. Your agents answer from this text, so fix or add anything here."
+                : "Your agents answer from this text."}{" "}
+              Saving indexes it again right away.
+            </p>
+          </div>
+          <button aria-label="Close" className="kb-editor-close" disabled={isSaving} onClick={onClose} type="button">
+            <Icon name="x" size={16} />
+          </button>
+        </div>
+
+        {loaded ? (
+          <>
+            <textarea
+              aria-label={`Text of ${source.title}`}
+              className="kb-textarea kb-editor-text"
+              disabled={isSaving}
+              onChange={(event) => {
+                setText(event.target.value);
+                setSaveError("");
+              }}
+              spellCheck={false}
+              value={text}
+            />
+            <div className={`kb-editor-foot${tooLong ? " is-over" : ""}`}>
+              <span>
+                {text.trim().length.toLocaleString()} / {limit.toLocaleString()} characters
+              </span>
+              <span>{dirty ? "Unsaved changes" : sourceDetail(source)}</span>
+            </div>
+          </>
+        ) : loadError ? (
+          <div className="kb-editor-loading">
+            <div style={{ display: "grid", gap: 12, justifyItems: "center" }}>
+              <span>{loadError}</span>
+              <button className="kb-btn" onClick={() => { setLoadError(""); setLoadKey((key) => key + 1); }} type="button">
+                Try again
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="kb-editor-loading">Loading text…</div>
+        )}
+
+        {saveError ? (
+          <div className="kb-form-error" role="alert" style={{ marginTop: 14 }}>
+            {saveError}
+          </div>
+        ) : null}
+        <div className="kb-modal-actions">
+          <button className="kb-btn" disabled={isSaving} onClick={onClose} type="button">
+            {dirty ? "Discard" : "Close"}
+          </button>
+          <button className="kb-dark-btn" disabled={!canSave} onClick={save} type="button">
+            {isSaving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StatusLine({ status }: { status: KnowledgeBaseStatus }) {
   return (
     <span className={`kb-status-line is-${status}`}>
