@@ -1649,6 +1649,28 @@ export const blogPosts: BlogPostEntry[] = [
     readingMinutes: 12,
     locale: "ms",
   },
+  {
+    href: "/blog/whatsapp-ai-human-handoff",
+    title: "WhatsApp AI with Human Handoff: Answer FAQs, Escalate the Rest",
+    name: "WhatsApp AI with human handoff",
+    description: "Let AI answer routine WhatsApp questions about prices, services and availability, and hand bookings, complaints and custom quotes to your staff with the details collected. Setup, sample rules and tools compared.",
+    tag: "Explainer",
+    icon: Handshake,
+    published: "2026-12-06",
+    updated: "2026-12-06",
+    readingMinutes: 9,
+  },
+  {
+    href: "/blog/best-whatsapp-ai-agent",
+    title: "Best WhatsApp AI Agent for Small Business (2026): 6 Compared",
+    name: "Best WhatsApp AI agent",
+    description: "Meta Business Agent, WATI, AiSensy, Interakt, respond.io and Wapzen compared on price with AI, free options, human handoff, team features and the Business API, with prices checked 6 December 2026.",
+    tag: "Comparison",
+    icon: Scale,
+    published: "2026-12-06",
+    updated: "2026-12-06",
+    readingMinutes: 10,
+  },
 ];
 
 export const postsIn = (locale: Locale) => blogPosts.filter((post) => (post.locale ?? "en") === locale);

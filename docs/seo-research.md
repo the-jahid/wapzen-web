@@ -981,3 +981,12 @@ yet published, so titles could move):
 | EG tutoring | سنتر دروس (30, 3/3), برنامج ادارة سنتر تعليمي (18), …مجاني (10), برنامج حضور وغياب الطلاب (30) | Singular "سنتر" in title; new Q vs centre-management software (attendance/payments stay there) |
 | MY food | contoh format order (20), contoh format order whatsapp (17-19), bot auto order whatsapp (19), whatsapp order system (20) | Title "Contoh Format Order WhatsApp Makanan dan Bot Auto Order Percuma"; 3 formats (delivery, pre-order, katering) + quick-reply tip; new Q on WhatsApp Business menu/catalogue |
 | MY clinics | sistem temujanji klinik (pergigian) (8-9), appointment booking whatsapp (20); patient-side "appointment klinik gigi" (19) not targeted | Title "Sistem Temujanji Klinik di WhatsApp: Chatbot AI Percuma"; new Q vs clinic management system |
+
+## AI-answer posts (2026-12-06)
+
+Picked from Search Console (6 Nov to 4 Dec 2026), not autocomplete: Google now logs long AI-Mode-style prompts as queries, and they all landed on pages not written for them.
+
+- `/blog/whatsapp-ai-human-handoff`: "customers ask the same questions about our services, pricing, and availability every day on whatsapp... escalate booking requests to staff?" 57 impressions at 2.7; "...pass serious inquiries to the sales team... non-robotic ai?" 13 at 5; "...seamlessly transfers complex cases to staff... smart human escalation?" 9 at 7.8; "...schedule appointments... handing the chats off to human agents" 10 at 4.6. All were landing on /blog/whatsapp-ai-auto-reply-customer-conversations.
+- `/blog/best-whatsapp-ai-agent`: "best whatsapp ai agent" 6 at 11, "best chatbot platforms for whatsapp automation free" 2 at 6, "best whatsapp business api platform with ai replies built in" 2 at 5, "is meta business agent a good option or is there a better tool" 2 at 4.5.
+
+Vendor prices read from each pricing page on 2026-12-06: WATI Growth $49 / Pro $99 / Business $239 a month billed annually (Astra page says Business $399, Pro up to 3 agents, 25,000 credits: conflicts with the main page); AiSensy AI Agent add-on ₹1,350/mo for 1,000 AI messages, flows ₹2,500 (USD page not read); Interakt Growth $55, Advanced $69, AI Agents add-on $74.99 (page also shows ₹2,499 with 100 AI messages then $0.011); respond.io Starter $79, Growth $159 (first with AI Agents), Advanced $279 billed yearly ($99/$199/$349 monthly in its JSON-LD). Recheck before editing either post.
