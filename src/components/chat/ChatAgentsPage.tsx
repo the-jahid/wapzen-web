@@ -3870,7 +3870,7 @@ function FreeTrialEndedCard() {
 // its free AI replies. "Not now" closes it; it comes back the next time an agent
 // page opens. The FreeTrialEndedCard stays on the page underneath.
 // From this many used free replies the agent header shows how many are left.
-const TRIAL_CHIP_FROM = 350;
+const TRIAL_CHIP_FROM = 250;
 
 // TrialUsageChip is a small donut beside Activate once a free account has used
 // TRIAL_CHIP_FROM replies: the coloured arc is what is left. Clicking it opens
