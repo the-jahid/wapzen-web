@@ -1813,10 +1813,6 @@ function upsertPhoneNumber(current: ApiPhoneNumber[], updated: ApiPhoneNumber): 
   return current.map((pn) => (pn.id === updated.id ? updated : pn));
 }
 
-// The server allows one chat agent per account. Checked before the create modal
-// opens, because the modal starts by linking a number: finding out after the
-// scan would leave someone with a linked number and no agent.
-const MAX_CHAT_AGENTS = 1;
 const CHAT_AGENT_LIMIT_MESSAGE = "Your account already has a chat agent.";
 
 // The auto-login effect's owner for a login the create modal started, which has
@@ -2604,14 +2600,8 @@ export default function ChatAgentsPage({ agentId = "" }: { agentId?: string }) {
   }, [getToken, isAuthenticated, isRefreshingNumbers, setPhoneNumbers]);
 
   const openCreateModal = useCallback(() => {
-    // At the agent cap, "New chat agent" explains the paid plan instead. The
-    // default cap is one, but the server may allow an account more, so only
-    // the second agent onward is refused here; the first extra is decided by
-    // the server's 403 on create.
-    if (chatAgents.length > MAX_CHAT_AGENTS) {
-      setIsUpgradeOpen(true);
-      return;
-    }
+    // The agent cap differs per account (users.max_chat_agents), so the server
+    // decides: at the cap, create gets a 403 and the paid-plan modal opens.
     setCreateError("");
     setNumberLoginError("");
     autoLoginKey.current = "";
