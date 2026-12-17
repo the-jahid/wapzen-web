@@ -318,23 +318,34 @@ export const knowledgeBaseSourceBounds = {
 };
 
 // The formats the server can extract text from (see
-// server/internal/knowledgebases/extract.go). This list is what the file picker
-// filters on and what an unsupported file is reported against; the server checks
-// it again, since the extension a client accepts is not what decides anything.
+// server/internal/knowledgebases/extract.go, and extract.ts on the chat server;
+// both read the same list). This list is what the file picker filters on and what
+// an unsupported file is reported against; the server checks it again, since the
+// extension a client accepts is not what decides anything. Images have no text
+// layer: the server has a vision model copy out their text.
 export const knowledgeBaseFileExtensions = [
   ".csv",
+  ".doc",
   ".docx",
+  ".gif",
   ".htm",
   ".html",
+  ".jpeg",
+  ".jpg",
   ".json",
   ".log",
   ".md",
   ".markdown",
   ".pdf",
+  ".png",
+  ".pptx",
   ".rst",
   ".text",
   ".tsv",
   ".txt",
+  ".webp",
+  ".xls",
+  ".xlsx",
   ".xml",
   ".yaml",
   ".yml",
